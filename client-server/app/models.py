@@ -10,28 +10,6 @@ from datetime import datetime
 from .database import db
 
 
-# ── Image path normalizer ──────────────────────────────────────────────────────
-# Raw seeded paths use Windows backslashes and may include a leading folder name
-# (e.g. "hotel_images\place\hotel\file.jpg" or "Place\file.jpg").
-# Converts them to /api/images/... paths the frontend imageService expects.
-def _normalize_image_path(raw, image_type='destination'):
-    if not raw or not isinstance(raw, str):
-        return raw
-    if raw.startswith('http') or raw.startswith('/api/'):
-        return raw
-    path = raw.replace('\\', '/').lstrip('/')
-    if image_type == 'hotel':
-        if path.lower().startswith('hotel_images/'):
-            path = path[len('hotel_images/'):]
-        return f'/api/images/hotels/{path}'
-    elif image_type == 'restaurant':
-        if path.lower().startswith('restaurant_images/'):
-            path = path[len('restaurant_images/'):]
-        return f'/api/images/restaurants/{path}'
-    else:
-        return f'/api/images/destinations/{path}'
-
-
 # ─────────────────────────────────────────────
 # MIXINS
 # ─────────────────────────────────────────────
@@ -255,14 +233,12 @@ class Place(TimestampMixin, ModerationMixin, UserTrackMixin, db.Model):
     rating           = db.Column(db.Float,       nullable=True)
 
     def to_dict(self):
-        raw_images = json.loads(self.all_images) if self.all_images else []
-        norm_images = [_normalize_image_path(p, 'destination') for p in raw_images]
         return {
             'id': self.id, 'name': self.name, 'location': self.location,
             'province': self.province, 'type': self.type,
             'description': self.description, 'tags': self.tags,
-            'image_url': _normalize_image_path(self.image_url, 'destination'),
-            'all_images': norm_images,
+            'image_url': self.image_url,
+            'all_images': json.loads(self.all_images) if self.all_images else [],
             'latitude': self.latitude, 'longitude': self.longitude,
             'best_season': self.best_season, 'activities': self.activities,
             'difficulty_level': self.difficulty_level,
@@ -287,13 +263,11 @@ class Hotel(TimestampMixin, ModerationMixin, UserTrackMixin, db.Model):
     place       = db.relationship('Place', backref='hotels', lazy=True)
 
     def to_dict(self):
-        raw_images = json.loads(self.all_images) if self.all_images else []
-        norm_images = [_normalize_image_path(p, 'hotel') for p in raw_images]
         return {
             'id': self.id, 'name': self.name, 'location': self.location,
             'description': self.description, 'tags': self.tags,
-            'image_url': _normalize_image_path(self.image_url, 'hotel'),
-            'all_images': norm_images,
+            'image_url': self.image_url,
+            'all_images': json.loads(self.all_images) if self.all_images else [],
             'rating': self.rating, 'price_range': self.price_range,
             'place_id': self.place_id, 'status': self.status, 'source': self.source,
             'submitted_by': self.clerk_id, 'created_at': self.created_at.isoformat(),
@@ -316,13 +290,11 @@ class Restaurant(TimestampMixin, ModerationMixin, UserTrackMixin, db.Model):
     place       = db.relationship('Place', backref='restaurants', lazy=True)
 
     def to_dict(self):
-        raw_images = json.loads(self.all_images) if self.all_images else []
-        norm_images = [_normalize_image_path(p, 'restaurant') for p in raw_images]
         return {
             'id': self.id, 'name': self.name, 'location': self.location,
             'description': self.description, 'tags': self.tags,
-            'image_url': _normalize_image_path(self.image_url, 'restaurant'),
-            'all_images': norm_images,
+            'image_url': self.image_url,
+            'all_images': json.loads(self.all_images) if self.all_images else [],
             'rating': self.rating, 'price_range': self.price_range,
             'cuisine': self.cuisine, 'place_id': self.place_id,
             'status': self.status, 'source': self.source,
