@@ -15,3 +15,5 @@ client/public/**/*.png filter=lfs diff=lfs merge=lfs -text
 client/src/assets/**/*.jpeg filter=lfs diff=lfs merge=lfs -text
 client/src/assets/**/*.png filter=lfs diff=lfs merge=lfs -text
 client/src/assets/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+**/*.MP4 filter=lfs diff=lfs merge=lfs -text
+**/*.mp4 filter=lfs diff=lfs merge=lfs -text
