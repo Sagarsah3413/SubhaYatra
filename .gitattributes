@@ -1,0 +1,17 @@
+client-server/datasets/**/*.webp filter=lfs diff=lfs merge=lfs -text
+client-server/datasets/**/*.gif filter=lfs diff=lfs merge=lfs -text
+client-server/datasets/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+client-server/datasets/**/*.jpeg filter=lfs diff=lfs merge=lfs -text
+client-server/datasets/**/*.png filter=lfs diff=lfs merge=lfs -text
+client-server/datasets/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+client-server/datasets/**/*.MP4 filter=lfs diff=lfs merge=lfs -text
+client/public/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+client/public/**/*.MP4 filter=lfs diff=lfs merge=lfs -text
+client/public/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+client/src/assets/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+client/src/assets/**/*.MP4 filter=lfs diff=lfs merge=lfs -text
+client/public/**/*.jpeg filter=lfs diff=lfs merge=lfs -text
+client/public/**/*.png filter=lfs diff=lfs merge=lfs -text
+client/src/assets/**/*.jpeg filter=lfs diff=lfs merge=lfs -text
+client/src/assets/**/*.png filter=lfs diff=lfs merge=lfs -text
+client/src/assets/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
