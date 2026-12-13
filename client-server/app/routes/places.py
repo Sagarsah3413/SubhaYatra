@@ -254,6 +254,17 @@ def explore_places():
     return jsonify({'destinations': results, **meta})
 
 
+@places_bp.route('/places/explore/highlights', methods=['GET'])
+def explore_highlights():
+    """Home page: best in-season place per province + in-season counts per access type."""
+    try:
+        month = int(request.args.get('month', ''))
+        count = int(request.args.get('count', 5))
+        return jsonify(facets.highlights(month, count))
+    except ValueError as e:
+        return jsonify({'error': str(e) if 'must' in str(e) else 'month must be an integer 1-12'}), 400
+
+
 @places_bp.route('/places/photo-credits', methods=['GET'])
 def photo_credits():
     """Author, licence and source for every mapped Wikimedia Commons photo."""

@@ -6,6 +6,7 @@ import {
   accessConfidenceLabel,
   buildWhyMatches,
   titleCase,
+  displayName,
 } from './explorerUtils';
 
 /**
@@ -19,8 +20,6 @@ import {
 
 const DIFFICULTY_DOTS = { Easy: 1, Moderate: 2, Hard: 3 };
 
-// Dataset names are often lowercase; capitalise word starts, including after ( / -.
-const displayName = (name = '') => name.replace(/(^|[\s(/-])(\p{Ll})/gu, (m, sep, ch) => sep + ch.toUpperCase());
 
 function Fact({ label, children, className = '' }) {
   return (

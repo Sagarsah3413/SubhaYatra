@@ -16,9 +16,7 @@ import SearchBar from "./pages/SearchBar";
 import RecommendationResults from "./pages/RecommendationResults";
 import Header from "./components/header/Header";
 
-const ExploreSection = lazy(() => import("./pages/ExploreSection"));
-const FamousSpots = lazy(() => import("./pages/FamousSpots"));
-const NaturePlaces = lazy(() => import("./pages/NaturePlaces"));
+const InSeason = lazy(() => import("./components/home/InSeason"));
 const Footer = lazy(() => import("./components/footer/Footer"));
 
 // Lazy load page components
@@ -78,7 +76,7 @@ const HomeSearch = memo(({ hotelCount }) => {
   const [segment, setSegment] = useState(SEARCH_SEGMENTS[0]);
 
   return (
-    <section aria-labelledby="search-title" className="mx-auto max-w-6xl px-4 pb-6 pt-4 sm:px-6 md:pt-10">
+    <section aria-labelledby="search-title" className="mx-auto max-w-6xl px-4 pb-6 pt-20 sm:px-6 sm:pt-24">
       <div className="mx-auto max-w-3xl text-center">
         <h2 id="search-title" className="text-3xl font-semibold text-navy-900 md:text-[40px] dark:text-white">
           Already know where?
@@ -153,6 +151,8 @@ SuggestBand.displayName = "SuggestBand";
 const MainApp = memo(() => {
   const navigate = useNavigate();
   const [hotelCount, setHotelCount] = useState(0);
+  // Shared by the season hero and the in-season section below it.
+  const [month, setMonth] = useState(() => new Date().getMonth() + 1);
 
   useEffect(() => {
     let active = true;
@@ -170,14 +170,12 @@ const MainApp = memo(() => {
       <Seo description="Plan a Nepal trip around the month you travel: destinations in season, trek difficulty, access and permits, then a day-by-day itinerary." />
       <Header overlay />
       <main>
-        <SeasonHero />
-        <HomeSearch hotelCount={hotelCount} />
-        <Suspense fallback={<div className="h-80" aria-hidden="true" />}>
-          <FamousSpots />
-          <ExploreSection />
-          <SuggestBand />
-          <NaturePlaces />
+        <SeasonHero month={month} onMonthChange={setMonth} />
+        <Suspense fallback={<div className="h-[640px]" aria-hidden="true" />}>
+          <InSeason month={month} />
         </Suspense>
+        <HomeSearch hotelCount={hotelCount} />
+        <SuggestBand />
       </main>
       <Suspense fallback={null}>
         <Footer />

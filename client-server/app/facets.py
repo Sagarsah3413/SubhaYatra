@@ -152,6 +152,78 @@ def filter_facets(month=None, difficulty=None, province=None, access=None,
     return [_public_record(r) for r in page_items], meta
 
 
+# Provinces in a fixed order so highlights stay stable between requests.
+_PROVINCE_ORDER = ["Koshi", "Madhesh", "Bagmati", "Gandaki", "Lumbini", "Karnali", "Sudurpashchim"]
+_ACCESS_ORDER = ["Road", "Road+Hike", "Trek", "Fly-in"]
+
+
+# Editorially chosen, widely known destinations (carried over from the former
+# home-page shelves, plus one or two per province that had none).
+FEATURED_IDS = {
+    "1", "31",                                    # Koshi: Everest, Ilam
+    "313",                                         # Madhesh: Janakpur Dham
+    "462", "461", "465", "464", "440", "432", "431",  # Bagmati: Chitwan, temples, Durbar Squares
+    "429", "428", "438", "415", "454", "494",
+    "783", "800", "785",                           # Gandaki: Pokhara, Lo Manthang, Ghandruk
+    "862", "860", "828",                           # Lumbini: Lumbini, Bardiya, Tansen
+    "962", "964",                                  # Karnali: Rara, Shey Phoksundo
+    "1027", "1028",                                # Sudurpashchim: Shuklaphanta, Khaptad
+}
+
+
+def _highlight_score(rec):
+    """Higher is a better showcase: well known, a high-res photo, trustworthy data."""
+    score = 0
+    if str(rec.get("destination_id")) in FEATURED_IDS:
+        score += 200
+    if web_images.get(rec.get("destination_id")):
+        score += 100
+    if rec.get("access_confidence") == "high":
+        score += 10
+    elif rec.get("access_confidence") == "medium":
+        score += 5
+    if rec.get("coord_status") == "verified":
+        score += 5
+    if len(rec.get("description") or "") > 120:
+        score += 5
+    if not rec.get("image_path") and not web_images.get(rec.get("destination_id")):
+        score -= 300  # a tile with no photo is never a good showcase, however famous
+    return score
+
+
+def highlights(month, count=5):
+    """
+    Home-page picks for a month: the best in-season place from each province
+    (at most `count`, best-scored provinces first), plus how many in-season places
+    each access type has. Raises ValueError for a bad month.
+    """
+    if not (1 <= month <= 12):
+        raise ValueError("month must be an integer between 1 and 12")
+    if not (1 <= count <= 7):
+        raise ValueError("count must be between 1 and 7")
+
+    in_season = [r for r in _load() if _matches(r, month, None, None, None)]
+
+    best = {}
+    for idx, rec in enumerate(in_season):
+        prov = rec.get("province_name")
+        if prov not in VALID_PROVINCES:
+            continue
+        # Ties keep dataset order (earlier rows are the better-known places).
+        key = (_highlight_score(rec), -idx)
+        if prov not in best or key > best[prov][0]:
+            best[prov] = (key, rec)
+    ranked = sorted(best.values(), key=lambda kv: (-kv[0][0], _PROVINCE_ORDER.index(kv[1]["province_name"])))
+    picks = [_public_record(rec) for _, rec in ranked[:count]]
+    # The first pick fills the large feature tile: lead with one that has a
+    # high-res photo when any does, so the biggest tile is never a blurry one.
+    lead = next((i for i, p in enumerate(picks) if p.get("web_image")), 0)
+    picks.insert(0, picks.pop(lead))
+
+    access_counts = {a: sum(1 for r in in_season if _matches(r, None, None, None, a)) for a in _ACCESS_ORDER}
+    return {"month": month, "total": len(in_season), "picks": picks, "access_counts": access_counts}
+
+
 def filter_options():
     """Return the valid filter values + per-value availability counts (coverage)."""
     data = _load()

@@ -7,10 +7,8 @@ import Footer from "../components/footer/Footer";
 import imageService from "../services/imageService";
 import { API_URL } from "../config/api";
 import PriceTag from "../components/PriceTag";
-import { PROVINCES } from "./explorer/explorerUtils";
+import { PROVINCES, displayName } from "./explorer/explorerUtils";
 
-// Dataset names are often lowercase; capitalise word starts, including after ( / -.
-const displayName = (name = "") => String(name).replace(/(^|[\s(/-])(\p{Ll})/gu, (m, sep, ch) => sep + ch.toUpperCase());
 // Older rows store the province as its number (1-7); show the official name.
 const provinceName = (p) => (/^[1-7]$/.test(String(p).trim()) ? PROVINCES[Number(p) - 1] : p);
 
