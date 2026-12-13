@@ -4,6 +4,7 @@ import Header from '../components/header/Header';
 import Footer from '../components/footer/Footer';
 import Seo from '../components/Seo';
 import { API_URL } from '../config/api';
+import imageService from '../services/imageService';
 
 /**
  * Attribution for every Wikimedia Commons photo used on place pages.
@@ -37,7 +38,7 @@ export default function PhotoCredits() {
           <ul className="mt-10 divide-y divide-surface-200 dark:divide-navy-800">
             {credits.map((c) => (
               <li key={c.place_id} className="flex items-center gap-4 py-4">
-                <img src={c.card_url} alt="" loading="lazy" className="h-14 w-20 flex-shrink-0 rounded-lg object-cover" />
+                <img src={imageService.resolveWebUrl(c.card_url)} alt="" loading="lazy" className="h-14 w-20 flex-shrink-0 rounded-lg object-cover" />
                 <div className="min-w-0 text-[14px]">
                   <Link to={`/place/${c.place_id}`} className="font-medium capitalize hover:underline">{c.place_name}</Link>
                   <p className="truncate text-surface-600 dark:text-slate-400">

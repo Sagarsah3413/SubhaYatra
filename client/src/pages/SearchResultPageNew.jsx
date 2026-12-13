@@ -27,7 +27,7 @@ function Card({ item, type, theme, navigate }) {
       return `${API}${prefix}/${rest}`;
     }).filter(Boolean);
     // Mapped high-res Commons photo (places only) leads the set.
-    return item.web_image?.card_url ? [item.web_image.card_url, ...urls] : urls;
+    return item.web_image?.card_url ? [imageService.resolveWebUrl(item.web_image.card_url), ...urls] : urls;
   })();
 
   const src = !err[imgIdx] && allImgs[imgIdx] ? allImgs[imgIdx] : null;

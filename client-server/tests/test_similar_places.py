@@ -44,7 +44,7 @@ class SimilarPlacesTestCase(unittest.TestCase):
         for p in body["similar_places"]:
             self.assertIn(p["match_reason"], {"same_location", "same_province", "same_type"})
             if p["image"]:
-                self.assertTrue(p["image"].startswith(("/api/images/destinations/", "http")))
+                self.assertTrue(p["image"].startswith(("/api/images/destinations/", "/api/images/web/", "http")))
 
     def test_limit_is_clamped(self):
         if self.place_id is None:

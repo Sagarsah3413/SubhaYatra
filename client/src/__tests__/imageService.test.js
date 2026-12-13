@@ -24,3 +24,20 @@ describe('imageService web_image preference', () => {
     ]);
   });
 });
+
+describe('imageService.resolveWebUrl', () => {
+  it('prefixes same-origin web image paths with the API host', () => {
+    expect(imageService.resolveWebUrl('/api/images/web/12-c.webp')).toMatch(/^https?:\/\/.+\/api\/images\/web\/12-c\.webp$/);
+  });
+
+  it('passes absolute URLs through and handles missing values', () => {
+    expect(imageService.resolveWebUrl('https://upload.wikimedia.org/x.jpg')).toBe('https://upload.wikimedia.org/x.jpg');
+    expect(imageService.resolveWebUrl(null)).toBeNull();
+  });
+
+  it('resolves a relative card_url when used as a cover', () => {
+    const url = imageService.getImageUrl({ image_url: null, web_image: { card_url: '/api/images/web/3-c.webp' } });
+    expect(url.endsWith('/api/images/web/3-c.webp')).toBe(true);
+    expect(url.startsWith('/')).toBe(false);
+  });
+});

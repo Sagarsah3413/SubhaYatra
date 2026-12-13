@@ -36,7 +36,9 @@ function facts(p) {
 
 function PickTile({ pick, feature = false }) {
   const [failed, setFailed] = useState(false);
-  const src = feature && pick.web_image?.url ? pick.web_image.url : imageService.getDestinationImageUrl(pick.image_path);
+  const src = feature && pick.web_image?.url
+    ? imageService.resolveWebUrl(pick.web_image.url)
+    : imageService.getDestinationImageUrl(pick.image_path);
 
   return (
     <Link
