@@ -41,3 +41,6 @@ node_modules\node\node_modules
 
 # SQLITE
 client-server/app/instance/*.db
+# SQLite databases and model binaries are build artifacts, not source
+*.db
+*.pkl

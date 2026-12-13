@@ -71,6 +71,66 @@ def list_places():
                     'total': total, 'page': page, 'limit': limit, 'pages': pages})
 
 
+def _destination_image_url(image_url):
+    """Map a stored dataset image path to the /api/images/destinations/ route."""
+    if not image_url:
+        return None
+    if image_url.startswith(('http://', 'https://')):
+        return image_url
+    from urllib.parse import quote
+    rel = image_url.replace('\\', '/').lstrip('/')
+    for prefix in ('datasets/', 'destination_images/'):
+        if rel.startswith(prefix):
+            rel = rel[len(prefix):]
+    return f"/api/images/destinations/{quote(rel)}"
+
+
+@places_bp.route('/places/<int:place_id>/similar', methods=['GET'])
+def similar_places(place_id):
+    """
+    GET /api/places/<id>/similar?limit=6 — rule-based related destinations.
+
+    Ranked by shared location, then province, then type (approved places
+    only). Replaces the unregistered pickle-based similar_places module.
+    """
+    place = Place.query.get_or_404(place_id)
+    limit = min(max(request.args.get('limit', 6, type=int), 1), 12)
+
+    picked, seen = [], {place_id}
+    criteria = []
+    if place.location:
+        criteria.append(('same_location', Place.location.ilike(f"%{place.location}%")))
+    if place.province:
+        criteria.append(('same_province', Place.province == place.province))
+    if place.type:
+        criteria.append(('same_type', Place.type == place.type))
+
+    for reason, condition in criteria:
+        if len(picked) >= limit:
+            break
+        rows = (Place.query
+                .filter(condition, Place.status == 'approved', ~Place.id.in_(seen))
+                .order_by(Place.rating.desc().nullslast(), Place.id)
+                .limit(limit - len(picked)).all())
+        for row in rows:
+            seen.add(row.id)
+            desc = row.description or ''
+            picked.append({
+                'id': row.id,
+                'name': row.name,
+                'location': row.location,
+                'province': row.province,
+                'type': row.type,
+                'description': desc[:200] + '...' if len(desc) > 200 else desc,
+                'rating': row.rating,
+                'image': _destination_image_url(row.image_url),
+                'match_reason': reason,
+            })
+
+    return jsonify({'success': True, 'place_id': place_id,
+                    'similar_places': picked, 'count': len(picked)})
+
+
 @places_bp.route('/places/<int:place_id>', methods=['GET'])
 def get_place(place_id):
     place = Place.query.get_or_404(place_id)
