@@ -7,6 +7,12 @@ import Footer from "../components/footer/Footer";
 import imageService from "../services/imageService";
 import { API_URL } from "../config/api";
 import PriceTag from "../components/PriceTag";
+import { PROVINCES } from "./explorer/explorerUtils";
+
+// Dataset names are often lowercase; capitalise word starts, including after ( / -.
+const displayName = (name = "") => String(name).replace(/(^|[\s(/-])(\p{Ll})/gu, (m, sep, ch) => sep + ch.toUpperCase());
+// Older rows store the province as its number (1-7); show the official name.
+const provinceName = (p) => (/^[1-7]$/.test(String(p).trim()) ? PROVINCES[Number(p) - 1] : p);
 
 export default function PlaceDetailView() {
   const { placeId } = useParams();
@@ -550,19 +556,23 @@ export default function PlaceDetailView() {
 
         {/* Image Gallery */}
         {place.images && place.images.length > 0 && (
-          <div className={`rounded-2xl overflow-hidden shadow-xl mb-8 ${
-            theme === 'dark' ? 'bg-navy-800' : 'bg-white'
-          }`}>
+          <div className="mb-8">
             {/* Main Image — restrained height with neutral framing. Source images
                 are small thumbnails, so we avoid upscaling to a full hero and use
                 object-contain to present them tidily instead of cropping/stretching. */}
-            <div className={`h-64 sm:h-72 relative group flex items-center justify-center ${
-              theme === 'dark' ? 'bg-navy-900' : 'bg-surface-100'
-            }`}>
+            <div className="relative group flex aspect-[16/9] items-center justify-center overflow-hidden rounded-[28px] bg-surface-200 sm:aspect-[21/9] dark:bg-navy-800">
+              {/* Ambient fill: a blurred copy of the same photo fills the frame,
+                  so the small source image is never upscaled into mush. */}
               <img
                 src={place.images[selectedImage]}
-                alt={place.name}
-                className="max-w-full max-h-full object-contain"
+                alt=""
+                aria-hidden="true"
+                className="absolute inset-0 h-full w-full scale-110 object-cover opacity-80 blur-2xl"
+              />
+              <img
+                src={place.images[selectedImage]}
+                alt={displayName(place.name)}
+                className="relative h-[78%] w-auto max-w-[86%] rounded-2xl object-contain shadow-2xl"
                 onError={(e) => {
                   e.target.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>';
                   e.target.style.display = 'none';
@@ -575,7 +585,8 @@ export default function PlaceDetailView() {
                   {/* Previous Button */}
                   <button
                     onClick={() => setSelectedImage((prev) => (prev - 1 + place.images.length) % place.images.length)}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 w-12 h-12 flex items-center justify-center rounded-full bg-black/50 hover:bg-black/70 text-white transition-all opacity-0 group-hover:opacity-100"
+                    aria-label="Previous photo"
+                    className="material-sheet absolute left-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-navy-900 transition-opacity duration-200 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 dark:text-white"
                   >
                     <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -585,7 +596,8 @@ export default function PlaceDetailView() {
                   {/* Next Button */}
                   <button
                     onClick={() => setSelectedImage((prev) => (prev + 1) % place.images.length)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 w-12 h-12 flex items-center justify-center rounded-full bg-black/50 hover:bg-black/70 text-white transition-all opacity-0 group-hover:opacity-100"
+                    aria-label="Next photo"
+                    className="material-sheet absolute right-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-navy-900 transition-opacity duration-200 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 dark:text-white"
                   >
                     <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -593,7 +605,7 @@ export default function PlaceDetailView() {
                   </button>
                   
                   {/* Image Counter */}
-                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/50 text-white text-sm">
+                  <div className="material-sheet absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-[13px] font-medium tabular-nums text-navy-900 dark:text-white">
                     {selectedImage + 1} / {place.images.length}
                   </div>
                 </>
@@ -602,15 +614,17 @@ export default function PlaceDetailView() {
 
             {/* Thumbnail Gallery */}
             {place.images.length > 1 && (
-              <div className="p-4 flex gap-2 overflow-x-auto">
+              <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
                 {place.images.map((img, idx) => (
                   <button
                     key={idx}
                     onClick={() => setSelectedImage(idx)}
-                    className={`flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-all ${
+                    aria-label={`Show photo ${idx + 1}`}
+                    aria-current={selectedImage === idx}
+                    className={`h-16 w-24 flex-shrink-0 overflow-hidden rounded-xl ring-2 ring-offset-2 ring-offset-[var(--page-bg)] transition-[opacity,box-shadow] duration-200 ${
                       selectedImage === idx
-                        ? 'border-navy-500 scale-105'
-                        : 'border-transparent opacity-60 hover:opacity-100'
+                        ? 'ring-navy-900 dark:ring-white'
+                        : 'ring-transparent opacity-60 hover:opacity-100'
                     }`}
                   >
                     <img
@@ -631,16 +645,16 @@ export default function PlaceDetailView() {
         }`}>
           <div className="flex items-start justify-between mb-6">
             <div>
-              <h1 className={`text-4xl font-bold mb-2 ${
+              <h1 className={`text-4xl font-semibold mb-2 sm:text-5xl ${
                 theme === 'dark' ? 'text-white' : 'text-gray-900'
               }`}>
-                {place.name}
+                {displayName(place.name)}
               </h1>
               <p className={`text-lg flex items-center gap-2 ${
                 theme === 'dark' ? 'text-slate-400' : 'text-gray-600'
               }`}>
                 <span>📍</span>
-                <span>{place.location}</span>
+                <span>{displayName(place.location)}</span>
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -762,7 +776,7 @@ export default function PlaceDetailView() {
                 <div className={`font-semibold ${
                   theme === 'dark' ? 'text-white' : 'text-gray-900'
                 }`}>
-                  {place.province}
+                  {provinceName(place.province)}
                 </div>
               </div>
             )}
@@ -866,10 +880,10 @@ export default function PlaceDetailView() {
         {/* Hotels Section */}
         {place.hotels && place.hotels.length > 0 && (
           <div className="mb-8">
-            <h2 className={`text-3xl font-bold mb-6 ${
+            <h2 className={`text-2xl font-semibold mb-6 sm:text-3xl ${
               theme === 'dark' ? 'text-white' : 'text-gray-900'
             }`}>
-              🏨 Nearby Hotels
+              Places to stay nearby
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {place.hotels.map((hotel) => (
@@ -925,10 +939,10 @@ export default function PlaceDetailView() {
         {/* Restaurants Section */}
         {place.restaurants && place.restaurants.length > 0 && (
           <div className="mb-8">
-            <h2 className={`text-3xl font-bold mb-6 ${
+            <h2 className={`text-2xl font-semibold mb-6 sm:text-3xl ${
               theme === 'dark' ? 'text-white' : 'text-gray-900'
             }`}>
-              🍽️ Nearby Restaurants
+              Places to eat nearby
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {place.restaurants.map((restaurant) => (
@@ -985,10 +999,10 @@ export default function PlaceDetailView() {
       {/* Nearby Places Section */}
       {(loadingSimilar || (similarPlaces && similarPlaces.length > 0)) && (
         <div className="max-w-7xl mx-auto px-4 py-12 w-full">
-          <h2 className={`text-3xl font-bold mb-8 ${
+          <h2 className={`text-2xl font-semibold mb-8 sm:text-3xl ${
             theme === 'dark' ? 'text-white' : 'text-gray-900'
           }`}>
-            📍 Nearby Places to Explore
+            More to see nearby
           </h2>
           
           {loadingSimilar ? (

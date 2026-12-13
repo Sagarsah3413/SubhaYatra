@@ -567,133 +567,40 @@ Plan your own trip at: http://localhost:5173/itinerary`;
       />
       <Header />
       
-      {/* Professional Hero Section with Animations */}
-      <section className="relative py-24 pt-32 overflow-hidden">
-        {/* Animated Background */}
-        <div 
-          className="absolute inset-0"
-          style={{
-            background: 'linear-gradient(135deg, #0f766e 0%, #0891b2 50%, #1e40af 100%)',
-            animation: 'gradientShift 15s ease infinite',
-            backgroundSize: '200% 200%'
-          }}
-        />
-        
-        {/* Floating Elements */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          {[...Array(20)].map((_, i) => (
-            <div
-              key={i}
-              className="absolute"
-              style={{
-                left: `${Math.random() * 100}%`,
-                top: `${Math.random() * 100}%`,
-                animation: `float ${10 + Math.random() * 10}s ease-in-out infinite`,
-                animationDelay: `${Math.random() * 5}s`,
-                opacity: 0.1
-              }}
+      {/* Page header: title + segmented view switcher */}
+      <section className="mx-auto max-w-5xl px-6 pt-28 pb-6 sm:pt-32">
+        <h1 className="text-4xl font-semibold text-navy-900 dark:text-white sm:text-5xl">Plan a trip, day by day</h1>
+        <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-surface-600 dark:text-slate-400">
+          Pick where you are going and for how long. You get a daily plan with activities, travel time and an estimated cost you can adjust.
+        </p>
+        <div
+          role="tablist"
+          aria-label="Itinerary views"
+          className="mt-8 inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-surface-200/70 p-1 dark:bg-navy-800"
+        >
+          {[
+            { id: 'create', label: 'Create plan' },
+            { id: 'generated', label: 'Your itinerary', },
+            { id: 'saved', label: 'Saved trips' },
+            { id: 'tips', label: 'Travel tips' }
+          ].filter(tab => tab.id !== 'generated' || generatedItinerary).map((tab) => (
+            <button
+              key={tab.id}
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative whitespace-nowrap rounded-full px-4 py-2 text-[14px] font-medium transition-[background-color,color,box-shadow] duration-200 ${
+                activeTab === tab.id
+                  ? 'bg-white text-navy-900 shadow-sm dark:bg-navy-600 dark:text-white'
+                  : 'text-surface-600 hover:text-navy-900 dark:text-slate-400 dark:hover:text-white'
+              }`}
             >
-              {i % 4 === 0 ? <FaMountain className="text-white text-4xl" /> :
-               i % 4 === 1 ? <FaCompass className="text-white text-3xl" /> :
-               i % 4 === 2 ? <FaGlobeAsia className="text-white text-3xl" /> :
-               <FaStar className="text-white text-2xl" />}
-            </div>
+              {tab.label}
+              {tab.id === 'generated' && generatedItinerary && activeTab !== 'generated' && (
+                <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-500 align-middle" aria-label="new" />
+              )}
+            </button>
           ))}
-        </div>
-
-        <div className="relative z-10 max-w-7xl mx-auto px-6 text-center text-white">
-          <div 
-            className="inline-flex items-center gap-3 bg-white/10 backdrop-blur-md rounded-full px-8 py-4 mb-8 shadow-2xl"
-            style={{
-              animation: 'slideDown 0.8s ease-out'
-            }}
-          >
-            <FaRoute className="text-amber-300 text-xl" />
-            <span className="font-bold text-lg">Itinerary Generator</span>
-          </div>
-          
-          <h1 
-            className="text-6xl md:text-7xl font-black mb-6 leading-tight"
-            style={{
-              animation: 'fadeInUp 1s ease-out',
-              textShadow: '0 4px 20px rgba(0,0,0,0.3)'
-            }}
-          >
-            Plan Your Perfect
-            <br />
-            <span className="bg-gradient-to-r from-navy-700 via-navy-600 to-blue-200 bg-clip-text text-transparent">
-              Nepal Adventure
-            </span>
-          </h1>
-          
-          <p 
-            className="text-xl md:text-2xl mb-10 max-w-3xl mx-auto leading-relaxed"
-            style={{
-              animation: 'fadeInUp 1.2s ease-out',
-              textShadow: '0 2px 10px rgba(0,0,0,0.2)'
-            }}
-          >
-            Generate detailed, day-by-day travel plans with real costs, activities, and insider tips
-          </p>
-          
-          <div 
-            className="flex flex-wrap justify-center gap-6"
-            style={{
-              animation: 'fadeInUp 1.4s ease-out'
-            }}
-          >
-            {[
-              { icon: FaMapMarkerAlt, text: '6 Destinations' },
-              { icon: FaMountain, text: 'Trek Planning' },
-              { icon: FaMoneyBillWave, text: 'Budget Tracking' },
-              { icon: FaRoute, text: 'Day-by-Day Plans' }
-            ].map((item, i) => (
-              <div key={i} className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-full px-6 py-3">
-                <item.icon className="text-amber-300" />
-                <span className="font-semibold">{item.text}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Static Navigation Tabs - New Style */}
-      <section className={`${theme === 'dark' ? 'bg-navy-900' : 'bg-surface-50'} py-8`}>
-        <div className="max-w-5xl mx-auto px-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-            {[
-              { id: 'create', label: 'Create Plan', icon: FaPlus, color: 'from-navy-600 to-navy-700' },
-              { id: 'generated', label: 'Your Itinerary', icon: FaRoute, show: generatedItinerary, color: 'from-purple-500 to-pink-500' },
-              { id: 'saved', label: 'Saved Trips', icon: FaBookmark, color: 'from-emerald-500 to-teal-600' },
-              { id: 'tips', label: 'Travel Tips', icon: FaInfoCircle, color: 'from-orange-500 to-red-500' }
-            ].filter(tab => tab.show !== false).map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`relative p-8 rounded-3xl font-bold text-lg transition-all duration-300 ${
-                  activeTab === tab.id
-                    ? `bg-gradient-to-br ${tab.color} text-white shadow-2xl`
-                    : theme === 'dark'
-                      ? 'bg-navy-800 text-slate-300 hover:bg-navy-700'
-                      : 'bg-white text-gray-600 hover:bg-surface-100 shadow-lg'
-                }`}
-              >
-                <div className="flex flex-col items-center gap-4">
-                  <div className={`w-16 h-16 rounded-2xl flex items-center justify-center ${
-                    activeTab === tab.id
-                      ? 'bg-white/20'
-                      : `bg-gradient-to-br ${tab.color}`
-                  }`}>
-                    <tab.icon className={`text-3xl ${activeTab === tab.id ? 'text-white' : 'text-white'}`} />
-                  </div>
-                  <span className="text-center">{tab.label}</span>
-                  {tab.id === 'generated' && generatedItinerary && (
-                    <span className="absolute top-4 right-4 w-4 h-4 bg-green-400 rounded-full animate-pulse shadow-lg border-2 border-white"></span>
-                  )}
-                </div>
-              </button>
-            ))}
-          </div>
         </div>
       </section>
 
@@ -704,13 +611,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
           {/* Create Itinerary Tab */}
           {activeTab === 'create' && (
             <div className="space-y-12">
-              <div className="text-center mb-16">
-                <h2 className="text-5xl font-black mb-6 bg-gradient-to-r from-navy-700 via-navy-600 to-blue-600 bg-clip-text text-transparent">
-                  Create Your Nepal Itinerary
-                </h2>
-                <p className="text-xl text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">
-                  Build a personalized travel plan with detailed activities, costs, and recommendations
-                </p>
+              <div className="text-center">
                 
                 {/* User Preferences Applied Banner */}
                 {userPreferences && (
@@ -777,7 +678,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                       <FaCheckCircle className="text-white text-2xl" />
                     </div>
                     <div>
-                      <h3 className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                      <h3 className={`text-2xl font-semibold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
                         Destination Added to Your Plan
                       </h3>
                       <p className={`text-lg ${theme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
@@ -996,7 +897,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                     <div className="w-20 h-20 bg-gradient-to-br from-navy-600 via-navy-600 to-blue-500 rounded-3xl flex items-center justify-center mx-auto mb-5 shadow-xl">
                       <FaCalendarAlt className="text-3xl text-white" />
                     </div>
-                    <h3 className="text-2xl font-black mb-2">Trip Duration</h3>
+                    <h3 className="text-2xl font-semibold mb-2">Trip Duration</h3>
                     <p className="text-sm text-gray-500 dark:text-gray-400">How long will you explore?</p>
                     {userPreferences && (
                       <div className={`mt-3 inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold ${
@@ -1031,7 +932,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                     <div className="w-20 h-20 bg-gradient-to-br from-purple-500 via-pink-500 to-red-500 rounded-3xl flex items-center justify-center mx-auto mb-5 shadow-xl">
                       <FaMapMarkerAlt className="text-3xl text-white" />
                     </div>
-                    <h3 className="text-2xl font-black mb-2">Destinations</h3>
+                    <h3 className="text-2xl font-semibold mb-2">Destinations</h3>
                     <p className="text-sm text-gray-500 dark:text-gray-400">Select places to visit</p>
                   </div>
                   <div className="space-y-4">
@@ -1211,7 +1112,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                     <div className="w-20 h-20 bg-gradient-to-br from-orange-500 via-red-500 to-pink-500 rounded-3xl flex items-center justify-center mx-auto mb-5 shadow-xl">
                       <FaMoneyBillWave className="text-3xl text-white" />
                     </div>
-                    <h3 className="text-2xl font-black mb-2">Budget Level</h3>
+                    <h3 className="text-2xl font-semibold mb-2">Budget Level</h3>
                     <p className="text-sm text-gray-500 dark:text-gray-400">Choose your comfort level</p>
                   </div>
                   <select 
@@ -1238,7 +1139,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                 <button 
                   onClick={handleGenerateItinerary}
                   disabled={isGenerating || formData.destinations.length === 0}
-                  className={`px-16 py-6 rounded-3xl font-black text-xl transition-all duration-500 flex items-center gap-4 mx-auto shadow-2xl ${
+                  className={`px-16 py-6 rounded-3xl font-semibold text-xl transition-all duration-500 flex items-center gap-4 mx-auto shadow-2xl ${
                     isGenerating || formData.destinations.length === 0
                       ? 'bg-gray-400 cursor-not-allowed opacity-60'
                       : 'bg-gradient-to-r from-navy-700 via-navy-600 to-blue-600 hover:from-navy-700 hover:via-navy-600 hover:to-blue-700 text-white transform hover:scale-110 hover:shadow-3xl'
@@ -1296,7 +1197,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                         <FaCheckCircle className="text-4xl text-white" />
                       </div>
                     </div>
-                    <h2 className="text-5xl font-black mb-6 bg-gradient-to-r from-navy-700 via-navy-600 to-blue-600 bg-clip-text text-transparent">
+                    <h2 className="text-3xl font-semibold mb-3 sm:text-4xl text-navy-900 dark:text-white">
                       {generatedItinerary.title}
                     </h2>
                     <p className="text-xl text-gray-600 dark:text-gray-300 mb-4 max-w-4xl mx-auto leading-relaxed">
@@ -1342,7 +1243,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
 
                   {/* Daily Itinerary */}
                   <div className="space-y-8">
-                    <h3 className="text-4xl font-black mb-10 text-center">Daily Itinerary</h3>
+                    <h3 className="text-4xl font-semibold mb-10 text-center">Daily Itinerary</h3>
                     
                     {generatedItinerary.dailyPlan.map((day, index) => (
                       <div 
@@ -1355,11 +1256,11 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                         {/* Day Header */}
                         <div className="flex items-center justify-between mb-8 pb-6 border-b-2 border-gray-200 dark:border-gray-700">
                           <div className="flex items-center gap-5">
-                            <div className="w-16 h-16 bg-gradient-to-br from-navy-700 via-navy-600 to-blue-600 rounded-2xl flex items-center justify-center text-white font-black text-2xl shadow-xl">
+                            <div className="w-16 h-16 bg-gradient-to-br from-navy-700 via-navy-600 to-blue-600 rounded-2xl flex items-center justify-center text-white font-semibold text-2xl shadow-xl">
                               {day.day}
                             </div>
                             <div>
-                              <h4 className="text-2xl font-black mb-1">{day.title}</h4>
+                              <h4 className="text-2xl font-semibold mb-1">{day.title}</h4>
                               <p className="text-gray-600 dark:text-gray-400 font-semibold">
                                 💰 Daily Cost: ${day.dailyCost + day.meals.reduce((sum, meal) => sum + (meal.included ? meal.cost : 0), 0)}
                               </p>
@@ -1385,7 +1286,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                                 {activity.time}
                               </div>
                               <div className="flex-1">
-                                <h5 className="font-black text-lg text-gray-900 dark:text-white mb-2">{activity.activity}</h5>
+                                <h5 className="font-semibold text-lg text-gray-900 dark:text-white mb-2">{activity.activity}</h5>
                                 {activity.description && (
                                   <p className="text-sm text-gray-600 dark:text-gray-300 mb-3">{activity.description}</p>
                                 )}
@@ -1406,7 +1307,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                         {/* Tips */}
                         {day.tips && (
                           <div className="mb-8 p-6 rounded-2xl bg-gradient-to-r from-blue-50 to-navy-700 dark:from-blue-900/20 dark:to-navy-700/20 border-l-4 border-blue-500 shadow-lg">
-                            <h5 className="font-black text-blue-900 dark:text-blue-300 mb-3 flex items-center gap-3 text-lg">
+                            <h5 className="font-semibold text-blue-900 dark:text-blue-300 mb-3 flex items-center gap-3 text-lg">
                               <FaInfoCircle className="text-xl" />
                               Daily Tip
                             </h5>
@@ -1417,7 +1318,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                         {/* Accommodation, Meals & Transportation */}
                         <div className="grid md:grid-cols-3 gap-6">
                           <div className={`p-6 rounded-2xl ${theme === 'dark' ? 'bg-navy-700/50' : 'bg-surface-100'}`}>
-                            <h5 className="font-black mb-4 flex items-center gap-3 text-lg">
+                            <h5 className="font-semibold mb-4 flex items-center gap-3 text-lg">
                               <FaHotel className="text-blue-500 text-xl" />
                               Accommodation
                             </h5>
@@ -1426,7 +1327,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                           </div>
                           
                           <div className={`p-6 rounded-2xl ${theme === 'dark' ? 'bg-navy-700/50' : 'bg-surface-100'}`}>
-                            <h5 className="font-black mb-4 flex items-center gap-3 text-lg">
+                            <h5 className="font-semibold mb-4 flex items-center gap-3 text-lg">
                               <FaUtensils className="text-orange-500 text-xl" />
                               Meals
                             </h5>
@@ -1446,7 +1347,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
 
                           {day.transportation && (
                             <div className={`p-6 rounded-2xl ${theme === 'dark' ? 'bg-navy-700/50' : 'bg-surface-100'}`}>
-                              <h5 className="font-black mb-4 flex items-center gap-3 text-lg">
+                              <h5 className="font-semibold mb-4 flex items-center gap-3 text-lg">
                                 <FaRoute className="text-green-500 text-xl" />
                                 Transportation
                               </h5>
@@ -1460,7 +1361,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
 
                   {/* Cost Summary */}
                   <div className={`p-10 rounded-3xl ${theme === 'dark' ? 'bg-gradient-to-br from-navy-800 to-navy-900' : 'bg-gradient-to-br from-white to-gray-50'} shadow-2xl border ${theme === 'dark' ? 'border-navy-700' : 'border-gray-200'}`}>
-                    <h3 className="text-3xl font-black mb-8 flex items-center gap-3">
+                    <h3 className="text-3xl font-semibold mb-8 flex items-center gap-3">
                       <FaMoneyBillWave className="text-green-500 text-4xl" />
                       Cost Breakdown
                     </h3>
@@ -1470,21 +1371,21 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                         <div className="space-y-5">
                           <div className={`flex justify-between p-5 rounded-2xl ${theme === 'dark' ? 'bg-navy-700/50' : 'bg-surface-100'}`}>
                             <span className="text-gray-600 dark:text-gray-400 font-bold text-lg">🏨 Accommodation</span>
-                            <span className="font-black text-xl">${generatedItinerary.costBreakdown.accommodation}</span>
+                            <span className="font-semibold text-xl">${generatedItinerary.costBreakdown.accommodation}</span>
                           </div>
                           <div className={`flex justify-between p-5 rounded-2xl ${theme === 'dark' ? 'bg-navy-700/50' : 'bg-surface-100'}`}>
                             <span className="text-gray-600 dark:text-gray-400 font-bold text-lg">🍽️ Meals</span>
-                            <span className="font-black text-xl">${generatedItinerary.costBreakdown.meals}</span>
+                            <span className="font-semibold text-xl">${generatedItinerary.costBreakdown.meals}</span>
                           </div>
                         </div>
                         <div className="space-y-5">
                           <div className={`flex justify-between p-5 rounded-2xl ${theme === 'dark' ? 'bg-navy-700/50' : 'bg-surface-100'}`}>
                             <span className="text-gray-600 dark:text-gray-400 font-bold text-lg">🚗 Transportation</span>
-                            <span className="font-black text-xl">${generatedItinerary.costBreakdown.transportation}</span>
+                            <span className="font-semibold text-xl">${generatedItinerary.costBreakdown.transportation}</span>
                           </div>
                           <div className={`flex justify-between p-5 rounded-2xl ${theme === 'dark' ? 'bg-navy-700/50' : 'bg-surface-100'}`}>
                             <span className="text-gray-600 dark:text-gray-400 font-bold text-lg">🎯 Activities & Tours</span>
-                            <span className="font-black text-xl">${generatedItinerary.costBreakdown.activities}</span>
+                            <span className="font-semibold text-xl">${generatedItinerary.costBreakdown.activities}</span>
                           </div>
                         </div>
                       </div>
@@ -1492,8 +1393,8 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                     
                     <div className="border-t-2 border-gray-200 dark:border-gray-600 pt-8">
                       <div className="flex justify-between items-center mb-4">
-                        <span className="text-3xl font-black">Total Trip Cost</span>
-                        <span className="text-4xl font-black bg-gradient-to-r from-navy-700 to-navy-700 bg-clip-text text-transparent">
+                        <span className="text-3xl font-semibold">Total Trip Cost</span>
+                        <span className="text-4xl font-semibold text-navy-900 dark:text-white">
                           ${generatedItinerary.totalCost}
                         </span>
                       </div>
@@ -1509,13 +1410,13 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                   <div className="w-32 h-32 bg-gradient-to-br from-navy-600 via-navy-600 to-blue-500 rounded-full flex items-center justify-center mx-auto mb-8 shadow-2xl">
                     <FaRoute className="text-5xl text-white" />
                   </div>
-                  <h3 className="text-4xl font-black mb-6">No Itinerary Generated Yet</h3>
+                  <h3 className="text-4xl font-semibold mb-6">No Itinerary Generated Yet</h3>
                   <p className="text-xl text-gray-600 dark:text-gray-300 mb-10 max-w-2xl mx-auto">
                     Create your first itinerary using the form in the "Create Plan" tab and start planning your dream Nepal adventure.
                   </p>
                   <button 
                     onClick={() => setActiveTab('create')}
-                    className="px-12 py-5 bg-gradient-to-r from-navy-700 to-navy-700 text-white rounded-2xl font-black text-lg hover:from-navy-700 hover:to-navy-700 transition-all duration-300 shadow-xl hover:shadow-2xl transform hover:scale-105"
+                    className="px-12 py-5 bg-gradient-to-r from-navy-700 to-navy-700 text-white rounded-2xl font-semibold text-lg hover:from-navy-700 hover:to-navy-700 transition-all duration-300 shadow-xl hover:shadow-2xl transform hover:scale-105"
                   >
                     Create Itinerary Now
                   </button>
@@ -1529,7 +1430,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
           {activeTab === 'saved' && (
             <div className="space-y-12">
               <div className="text-center mb-12">
-                <h2 className="text-5xl font-black mb-6 bg-gradient-to-r from-navy-700 via-navy-600 to-blue-600 bg-clip-text text-transparent">
+                <h2 className="text-3xl font-semibold mb-3 sm:text-4xl text-navy-900 dark:text-white">
                   Saved Trips
                 </h2>
                 <p className="text-xl text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">
@@ -1543,7 +1444,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                   <div className="w-16 h-16 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl">
                     <FaSignInAlt className="text-2xl text-white" />
                   </div>
-                  <h3 className="text-2xl font-black mb-3">Sign in to see your saved trips</h3>
+                  <h3 className="text-2xl font-semibold mb-3">Sign in to see your saved trips</h3>
                   <p className="text-gray-600 dark:text-gray-300">
                     Create a plan and sign in to save it to your account. Your saved itineraries will appear here.
                   </p>
@@ -1571,7 +1472,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                   <div className="w-16 h-16 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl">
                     <FaBookmark className="text-2xl text-white" />
                   </div>
-                  <h3 className="text-2xl font-black mb-3">No saved itineraries yet</h3>
+                  <h3 className="text-2xl font-semibold mb-3">No saved itineraries yet</h3>
                   <p className="text-gray-600 dark:text-gray-300">
                     Generate a plan in the Create tab and hit Save Itinerary to keep it here.
                   </p>
@@ -1591,7 +1492,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                       >
                         <div className="flex items-start justify-between gap-4 flex-wrap">
                           <div className="flex-1 min-w-0">
-                            <h3 className="text-2xl font-black mb-2 break-words">{trip.title}</h3>
+                            <h3 className="text-2xl font-semibold mb-2 break-words">{trip.title}</h3>
                             {trip.description && (
                               <p className="text-gray-600 dark:text-gray-300 mb-4 leading-relaxed">
                                 {trip.description}
@@ -1686,7 +1587,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
               {console.log('Loading places:', loadingPlaces)}
               
               <div className="text-center mb-16">
-                <h2 className="text-5xl font-black mb-6 bg-gradient-to-r from-navy-700 via-navy-600 to-blue-600 bg-clip-text text-transparent">
+                <h2 className="text-3xl font-semibold mb-3 sm:text-4xl text-navy-900 dark:text-white">
                   Nepal Travel Tips
                 </h2>
                 <p className="text-xl text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">
@@ -1696,7 +1597,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
 
               {/* General Tips */}
               <div className="mb-12">
-                <h3 className="text-3xl font-black mb-8 text-center">General Travel Tips</h3>
+                <h3 className="text-3xl font-semibold mb-8 text-center">General Travel Tips</h3>
                 <div className="grid md:grid-cols-2 gap-8">
                   {[
                     { icon: '🗓️', title: 'Best Time to Visit', desc: 'October to December and March to May offer the best weather conditions for most activities.' },
@@ -1716,7 +1617,7 @@ Plan your own trip at: http://localhost:5173/itinerary`;
                       }}
                     >
                       <div className="text-5xl mb-5">{tip.icon}</div>
-                      <h3 className="text-2xl font-black mb-4">{tip.title}</h3>
+                      <h3 className="text-2xl font-semibold mb-4">{tip.title}</h3>
                       <p className="text-gray-600 dark:text-gray-300 leading-relaxed font-medium">{tip.desc}</p>
                     </div>
                   ))}

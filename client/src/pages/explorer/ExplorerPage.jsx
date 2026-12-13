@@ -136,10 +136,7 @@ export default function ExplorerPage() {
         {/* Compact, photography-led hero that flows into results */}
         <section className="border-b border-surface-200 bg-white dark:border-navy-800 dark:bg-navy-900">
           <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:py-14">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-600 dark:text-amber-400">
-              Explore Nepal
-            </p>
-            <h1 className="mt-3 max-w-2xl font-serif text-3xl leading-tight text-navy-900 dark:text-white sm:text-4xl">
+            <h1 className="max-w-2xl text-4xl font-semibold text-navy-900 dark:text-white sm:text-5xl">
               Find your next Nepal destination
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-surface-600 dark:text-slate-400 sm:text-base">
