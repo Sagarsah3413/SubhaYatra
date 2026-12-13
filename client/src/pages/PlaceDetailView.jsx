@@ -101,6 +101,8 @@ export default function PlaceDetailView() {
         placeData.images = rawImagePaths
           .map((p) => imageService.getDestinationImageUrl(p))
           .filter(Boolean);
+        // Mapped high-res Wikimedia Commons photo goes first (credited below the gallery).
+        if (placeData.web_image?.url) placeData.images.unshift(placeData.web_image.url);
         
         // Ensure hotels and restaurants exist
         placeData.hotels = placeData.hotels || [];
@@ -611,6 +613,18 @@ export default function PlaceDetailView() {
                 </>
               )}
             </div>
+
+            {/* Attribution for the Wikimedia Commons photo (required by its licence) */}
+            {place.web_image && place.images[selectedImage] === place.web_image.url && (
+              <p className="mt-2 px-1 text-[12px] text-surface-500 dark:text-slate-500">
+                Photo: {place.web_image.author || 'Unknown author'},{' '}
+                {place.web_image.license_url ? (
+                  <a href={place.web_image.license_url} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">{place.web_image.license}</a>
+                ) : place.web_image.license}
+                , via{' '}
+                <a href={place.web_image.source_page} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">Wikimedia Commons</a>
+              </p>
+            )}
 
             {/* Thumbnail Gallery */}
             {place.images.length > 1 && (

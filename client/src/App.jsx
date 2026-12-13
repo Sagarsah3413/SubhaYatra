@@ -45,6 +45,7 @@ const FAQ = lazy(() => import("./pages/FAQ"));
 const NewsletterArchive = lazy(() => import("./pages/NewsletterArchive"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const PhotoCredits = lazy(() => import("./pages/PhotoCredits"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 // Redirect legacy URLs to their canonical route, keeping router state
@@ -246,6 +247,7 @@ const App = memo(() => (
             <Route path="/newsletter-archive" element={<NewsletterArchive />} />
             <Route path="/terms-of-service" element={<TermsOfService />} />
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+            <Route path="/photo-credits" element={<PhotoCredits />} />
             <Route path="/write-review" element={<WriteReview />} />
             <Route path="/add-place" element={<AddPlace />} />
             <Route path="/recommendation-results"element={<RecommendationResults />} />

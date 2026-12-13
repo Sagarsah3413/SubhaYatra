@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify
 from ..database import db
 from ..models import Recommendation, Place
+from .. import web_images
 import json
 from datetime import datetime
 
@@ -325,7 +326,8 @@ def create_recommendation():
                 'type': place.type or "Destination",
                 'matched_types': item['matched_types'],  # All types this place matches
                 'description': place.description or "Discover this amazing destination",
-                'image': image_url,
+                'image': (web_images.get(place.id) or {}).get('card_url') or image_url,
+                'web_image': web_images.get(place.id),
                 'rating': place.rating or 4.0,
                 'duration': rec_duration,
                 'location': place.location or "",
@@ -404,7 +406,8 @@ def get_recommendation(recommendation_id):
                 'name': place.name,
                 'type': recommendation.trip_type,
                 'description': place.description,
-                'image': place.image_url,
+                'image': (web_images.get(place.id) or {}).get('card_url') or place.image_url,
+                'web_image': web_images.get(place.id),
                 'rating': place.rating or 4.5,
                 'location': place.location,
                 'tags': place.tags,

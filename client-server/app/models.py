@@ -8,6 +8,7 @@ Two combined tables replace the old split approach:
 import json
 from datetime import datetime
 from .database import db
+from . import web_images
 
 
 # ─────────────────────────────────────────────
@@ -239,6 +240,8 @@ class Place(TimestampMixin, ModerationMixin, UserTrackMixin, db.Model):
             'description': self.description, 'tags': self.tags,
             'image_url': self.image_url,
             'all_images': json.loads(self.all_images) if self.all_images else [],
+            # Optional high-res Wikimedia Commons photo with attribution (see app/web_images.py).
+            'web_image': web_images.get(self.id),
             'latitude': self.latitude, 'longitude': self.longitude,
             'best_season': self.best_season, 'activities': self.activities,
             'difficulty_level': self.difficulty_level,

@@ -18,7 +18,7 @@ function Card({ item, type, theme, navigate }) {
     const paths = item.all_images && Array.isArray(item.all_images) && item.all_images.length
       ? item.all_images
       : item.image_url ? [item.image_url] : [];
-    return paths.map(p => {
+    const urls = paths.map(p => {
       if (!p || p === 'null') return null;
       if (p.startsWith('http')) return p;
       const parts = p.split('/');
@@ -26,6 +26,8 @@ function Card({ item, type, theme, navigate }) {
       const rest   = parts.slice(4).map(encodeURIComponent).join('/');
       return `${API}${prefix}/${rest}`;
     }).filter(Boolean);
+    // Mapped high-res Commons photo (places only) leads the set.
+    return item.web_image?.card_url ? [item.web_image.card_url, ...urls] : urls;
   })();
 
   const src = !err[imgIdx] && allImgs[imgIdx] ? allImgs[imgIdx] : null;

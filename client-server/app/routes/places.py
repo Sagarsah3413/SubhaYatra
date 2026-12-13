@@ -8,7 +8,7 @@ from ..database import db
 from ..models import Place, Hotel, Restaurant, Event
 from ..cloudinary_helper import upload_multiple
 from ..auth import admin_required, get_verified_clerk_id
-from .. import facets
+from .. import facets, web_images
 
 places_bp = Blueprint('places', __name__)
 
@@ -123,7 +123,8 @@ def similar_places(place_id):
                 'type': row.type,
                 'description': desc[:200] + '...' if len(desc) > 200 else desc,
                 'rating': row.rating,
-                'image': _destination_image_url(row.image_url),
+                'image': (web_images.get(row.id) or {}).get('card_url') or _destination_image_url(row.image_url),
+                'web_image': web_images.get(row.id),
                 'match_reason': reason,
             })
 
@@ -251,6 +252,16 @@ def explore_places():
         return jsonify({'error': str(e)}), 400
 
     return jsonify({'destinations': results, **meta})
+
+
+@places_bp.route('/places/photo-credits', methods=['GET'])
+def photo_credits():
+    """Author, licence and source for every mapped Wikimedia Commons photo."""
+    names = {str(pid): name for pid, name in db.session.query(Place.id, Place.name).all()}
+    credits = [{'place_id': pid, 'place_name': names.get(pid), **rec}
+               for pid, rec in web_images.all_credits() if pid in names]
+    credits.sort(key=lambda c: (c['place_name'] or '').lower())
+    return jsonify({'credits': credits, 'count': len(credits)})
 
 
 @places_bp.route('/places/explore/options', methods=['GET'])

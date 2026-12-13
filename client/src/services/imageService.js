@@ -19,6 +19,9 @@ class ImageService {
   getImageUrl(item, imageIndex = 0) {
     if (!item) return null;
 
+    // A mapped high-res Wikimedia Commons photo is the cover when present.
+    if (imageIndex === 0 && item.web_image?.card_url) return item.web_image.card_url;
+
     let path = null;
 
     if (item.all_images && Array.isArray(item.all_images) && item.all_images.length > 0) {
@@ -52,7 +55,8 @@ class ImageService {
     const paths = (item.all_images && Array.isArray(item.all_images) && item.all_images.length > 0)
       ? item.all_images
       : item.image_url ? [item.image_url] : [];
-    return paths.map((_, i) => this.getImageUrl(item, i)).filter(Boolean);
+    const local = paths.map((_, i) => this.getImageUrl({ ...item, web_image: null }, i)).filter(Boolean);
+    return item.web_image?.url ? [item.web_image.url, ...local] : local;
   }
 
   /**

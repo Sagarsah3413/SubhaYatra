@@ -19,6 +19,8 @@ import json
 import os
 from functools import lru_cache
 
+from . import web_images
+
 _FACETS_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..",
     "datasets", "derived", "destination_facets.json",
@@ -53,6 +55,7 @@ def _public_record(rec):
     tells the client whether a pin may be shown.
     """
     verified = rec.get("coord_status") == "verified"
+    web = web_images.get(rec.get("destination_id"))
     return {
         "id": rec.get("destination_id"),
         "name": rec.get("destination"),
@@ -74,7 +77,9 @@ def _public_record(rec):
         "longitude": rec.get("longitude") if verified else None,
         "map_pin_allowed": verified,
         "description": rec.get("description"),
-        "image_path": rec.get("image_path"),
+        # A mapped high-res Commons photo wins over the small bundled dataset photo.
+        "image_path": (web or {}).get("card_url") or rec.get("image_path"),
+        "web_image": web,
     }
 
 
