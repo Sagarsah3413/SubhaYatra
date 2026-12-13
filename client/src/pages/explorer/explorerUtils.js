@@ -134,3 +134,11 @@ export function canShowPin(dest) {
     typeof dest.longitude === 'number'
   );
 }
+
+/**
+ * Display form of a dataset place name. Names are often stored lowercase;
+ * capitalise each word start, including after "(", "/" and "-".
+ */
+export function displayName(name = '') {
+  return String(name || '').replace(/(^|[\s(/-])(\p{Ll})/gu, (m, sep, ch) => sep + ch.toUpperCase());
+}

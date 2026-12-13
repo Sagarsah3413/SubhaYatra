@@ -48,8 +48,8 @@ COMMONS_API = "https://commons.wikimedia.org/w/api.php"
 
 MAX_KM = 40          # article coordinates must be this close to the place
 MIN_WIDTH = 1000     # reject small originals
-LARGE_W = 1600       # hero / gallery size
-CARD_W = 800         # card size
+LARGE_W = 1920       # hero / gallery size (must be a Wikimedia standard thumbnail width)
+CARD_W = 960         # card size (standard widths: 330, 500, 960, 1280, 1920)
 WORKERS = 1
 REQUEST_GAP = 1.0   # seconds between requests (Wikimedia rate limits)
 

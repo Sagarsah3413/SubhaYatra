@@ -57,9 +57,15 @@ function UserGreeting() {
 
 const clerkReady = Boolean(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
 
-export default function SeasonHero() {
+/**
+ * Controlled when the parent passes `month` + `onMonthChange` (the home page
+ * shares the month with the in-season section below); otherwise self-contained.
+ */
+export default function SeasonHero({ month: controlledMonth, onMonthChange }) {
   const navigate = useNavigate();
-  const [month, setMonth] = useState(new Date().getMonth() + 1); // 1..12
+  const [ownMonth, setOwnMonth] = useState(new Date().getMonth() + 1); // 1..12
+  const month = controlledMonth ?? ownMonth;
+  const setMonth = onMonthChange ?? setOwnMonth;
   const monthName = MONTH_NAMES[month - 1];
   const season = SEASONS[seasonFor(month)];
 
