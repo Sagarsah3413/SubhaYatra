@@ -1,5 +1,6 @@
 // Wishlist Service for managing user's saved places
 import { API_BASE } from '../config/api';
+import { track } from './analytics';
 
 const API_BASE_URL = API_BASE;
 
@@ -48,7 +49,9 @@ export const wishlistService = {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
       
-      return await response.json();
+      const result = await response.json();
+      track('wishlist_add', { place_id: placeId });
+      return result;
     } catch (error) {
       console.error('Error adding to wishlist:', error);
       throw error;

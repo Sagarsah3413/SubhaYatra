@@ -9,6 +9,7 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import { ToastProvider } from "./contexts/ToastContext";
 import { useTranslation } from 'react-i18next';
 import ScrollToTop from "./components/ScrollToTop";
+import TripStarter from "./components/TripStarter";
 import { useUserSync } from "./hooks/useUserSync";
 
 // Lazy load components for better performance
@@ -345,6 +346,9 @@ const MainApp = memo(() => {
           </div>
         </section>
       </SignedIn>
+
+      {/* Planning entry point — the product's core job, shown to everyone */}
+      <TripStarter />
 
       {/* Adventure prompt — simple editorial heading */}
       <div className="mt-10 mb-10 px-4 text-center">
