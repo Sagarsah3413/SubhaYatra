@@ -16,11 +16,21 @@ function encodePath(path) {
 }
 
 class ImageService {
+  /**
+   * Resolve a web_image URL from the API: same-origin "/api/images/web/..."
+   * paths get the API host; absolute Wikimedia URLs pass through.
+   */
+  resolveWebUrl(url) {
+    if (!url) return null;
+    if (url.startsWith('http')) return url;
+    return `${API_BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
+  }
+
   getImageUrl(item, imageIndex = 0) {
     if (!item) return null;
 
     // A mapped high-res Wikimedia Commons photo is the cover when present.
-    if (imageIndex === 0 && item.web_image?.card_url) return item.web_image.card_url;
+    if (imageIndex === 0 && item.web_image?.card_url) return this.resolveWebUrl(item.web_image.card_url);
 
     let path = null;
 
@@ -56,7 +66,7 @@ class ImageService {
       ? item.all_images
       : item.image_url ? [item.image_url] : [];
     const local = paths.map((_, i) => this.getImageUrl({ ...item, web_image: null }, i)).filter(Boolean);
-    return item.web_image?.url ? [item.web_image.url, ...local] : local;
+    return item.web_image?.url ? [this.resolveWebUrl(item.web_image.url), ...local] : local;
   }
 
   /**

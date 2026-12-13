@@ -36,6 +36,9 @@ def _snap_thumb(url):
     return _THUMB_RE.sub(f"/{step}px-", url, count=1)
 
 
+# Local WebP copies written by maintenance/fetch_web_images.py (git-ignored).
+LOCAL_DIR = os.path.join(os.path.dirname(_PATH), os.pardir, "web_images")
+
 _PUBLIC_FIELDS = ("url", "card_url", "width", "height", "author", "license", "license_url", "source_page")
 
 
@@ -61,16 +64,28 @@ def get(place_id):
     rec = _mapping().get(str(place_id))
     if not rec:
         return None
-    return _public(rec)
+    return _public(str(place_id), rec)
 
 
-def _public(rec):
+def _has_local(pid):
+    return (os.path.exists(os.path.join(LOCAL_DIR, f"{pid}-l.webp"))
+            and os.path.exists(os.path.join(LOCAL_DIR, f"{pid}-c.webp")))
+
+
+def _public(pid, rec):
     out = {k: rec.get(k) for k in _PUBLIC_FIELDS}
-    out["url"] = _snap_thumb(out["url"])
-    out["card_url"] = _snap_thumb(out["card_url"])
+    if _has_local(pid):
+        # Downloaded once by maintenance/fetch_web_images.py: same-origin, long-cached WebP.
+        out["url"] = f"/api/images/web/{pid}-l.webp"
+        out["card_url"] = f"/api/images/web/{pid}-c.webp"
+    else:
+        # Not downloaded yet: fall back to Wikimedia at standard widths.
+        remote = rec.get("remote_url") or rec.get("url")
+        out["url"] = _snap_thumb(remote)
+        out["card_url"] = _snap_thumb(re.sub(r"/\d+px-", "/500px-", remote or "", count=1)) if remote else None
     return out
 
 
 def all_credits():
     """List of (place_id, record) for every mapped place, for a credits page."""
-    return [(pid, _public(rec)) for pid, rec in _mapping().items() if rec]
+    return [(pid, _public(pid, rec)) for pid, rec in _mapping().items() if rec]

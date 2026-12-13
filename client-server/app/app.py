@@ -83,6 +83,14 @@ def create_app():
         folder = _os.path.join(datasets_path, 'destination_images')
         return send_from_directory(folder, filename)
 
+    @app.route('/api/images/web/<path:filename>')
+    def serve_web_image(filename):
+        # Wikimedia Commons photos stored locally as WebP. File names are
+        # "<place_id>-l.webp" / "<place_id>-c.webp"; they change only when the
+        # fetch script re-picks a photo, so a week of browser caching is safe.
+        folder = _os.path.join(datasets_path, 'web_images')
+        return send_from_directory(folder, filename, max_age=7 * 24 * 3600)
+
     @app.route('/api/images/hotels/<path:filename>')
     def serve_hotel_image(filename):
         from urllib.parse import unquote

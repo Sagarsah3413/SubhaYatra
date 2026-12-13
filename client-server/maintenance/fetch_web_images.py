@@ -1,65 +1,70 @@
 """
-Map each place in tourism.db to a high-resolution, freely licensed photo from
-Wikimedia Commons, and write the mapping to
-`datasets/derived/place_images_web.json`.
+Map places in tourism.db to high-resolution, freely licensed Wikimedia Commons
+photos, then download each photo ONCE and store resized WebP copies locally so
+the site never hotlinks Wikimedia at runtime.
 
-Only free-licence files hosted on Commons are accepted, and every entry keeps
-its author, licence and source page so the site can credit it.
+Outputs
+  datasets/derived/place_images_web.json   mapping + author/licence/source (committed)
+  datasets/web_images/<id>-l.webp          1280px gallery image (git-ignored, generated)
+  datasets/web_images/<id>-c.webp          640px card image      (git-ignored, generated)
 
-Relevance rules (a wrong photo is worse than no photo):
-  1. Wikipedia article match: search "<name> Nepal". Accept the article only if
-     its title shares the place's main words AND (when both sides have
-     coordinates) it lies within MAX_KM of the place. "List of ..." pages and
-     articles outside Nepal are rejected.
-  2. Commons file match (fallback): search Commons files for the place name.
-     Accept a file only if its title contains the place's main words.
-  3. The file must be at least MIN_WIDTH px wide.
+Pipeline (batched to stay well inside Wikimedia's rate limits)
+  1. Title lookup: up to 25 places (2 title spellings each) per Wikipedia API
+     request, following redirects. ~45 requests for 1,057 places.
+  2. Search (optional, --search): one request per still-unmatched place, paced.
+     Slow by nature, so it is opt-in and capped with --max-search.
+  3. Licence/size info: 50 Commons files per request.
+  4. Download: one 1280px thumbnail per matched image, resized locally to WebP.
 
-Usage (from client-server/):
-    .venv/Scripts/python.exe maintenance/fetch_web_images.py            # all places, resumes
-    .venv/Scripts/python.exe maintenance/fetch_web_images.py --limit 20  # quick trial
-    .venv/Scripts/python.exe maintenance/fetch_web_images.py --refresh   # ignore cache
+Relevance rules (a wrong photo is worse than no photo)
+  - The article/file title must contain the place's distinctive words.
+  - When both sides have coordinates, the article must lie within MAX_KM of the
+    place and inside Nepal. "List of ..." pages are rejected.
+  - Free licence only, original at least MIN_WIDTH px wide.
 
-Network: en.wikipedia.org and commons.wikimedia.org public APIs only.
+Usage (from client-server/)
+  .venv/Scripts/python.exe maintenance/fetch_web_images.py                 # batched lookup + download
+  .venv/Scripts/python.exe maintenance/fetch_web_images.py --search --max-search 150
+  .venv/Scripts/python.exe maintenance/fetch_web_images.py --download-only # re-create local files
+  .venv/Scripts/python.exe maintenance/fetch_web_images.py --refresh       # forget previous results
+
+Network: en.wikipedia.org, commons.wikimedia.org, upload.wikimedia.org only.
 """
 
 import argparse
+import io
 import json
 import math
 import os
 import re
 import sqlite3
 import sys
-import unicodedata
 import time
-import urllib.parse
+import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 DB_PATH = os.path.join(ROOT, "tourism.db")
 OUT_PATH = os.path.join(ROOT, "datasets", "derived", "place_images_web.json")
+IMG_DIR = os.path.join(ROOT, "datasets", "web_images")
 
-UA = "SubhaYatraImageMapper/1.0 (open-source Nepal travel planner; contact via repository)"
+UA = "SubhaYatraImageMapper/2.0 (open-source Nepal travel planner)"
 WIKI_API = "https://en.wikipedia.org/w/api.php"
 COMMONS_API = "https://commons.wikimedia.org/w/api.php"
 
-MAX_KM = 40          # article coordinates must be this close to the place
-MIN_WIDTH = 1000     # reject small originals
-LARGE_W = 1920       # hero / gallery size (must be a Wikimedia standard thumbnail width)
-CARD_W = 960         # card size (standard widths: 330, 500, 960, 1280, 1920)
-WORKERS = 1
-REQUEST_GAP = 1.0   # seconds between requests (Wikimedia rate limits)
+MAX_KM = 40
+MIN_WIDTH = 1000
+SOURCE_W = 1280          # Wikimedia standard thumbnail width (others return HTTP 400)
+LARGE_W, CARD_W = 1280, 640
+TITLE_BATCH = 25         # places per title-lookup request (2 spellings each = 50 titles)
+INFO_BATCH = 50          # files per imageinfo request (API maximum)
+API_GAP = 1.0            # seconds between API requests
+DOWNLOAD_GAP = 0.5       # seconds between image downloads
 
-
-class LookupFailed(Exception):
-    """Network failure: retry this place on the next run instead of caching 'no image'."""
-
-# Nepal bounding box (generous) for articles when the place has no coordinates.
 NEPAL_BOX = (26.2, 30.6, 79.9, 88.3)
-
 STOPWORDS = {
     "the", "of", "and", "in", "at", "a", "to", "nepal", "temple", "mandir",
     "lake", "tal", "park", "national", "village", "villages", "viewpoint",
@@ -70,23 +75,38 @@ STOPWORDS = {
 }
 
 
-def http_json(url, params, retries=6):
-    q = url + "?" + urllib.parse.urlencode(params)
+# ── HTTP ──────────────────────────────────────────────────────────────────────
+
+class LookupFailed(Exception):
+    """Network failure: retry on the next run instead of caching 'no image'."""
+
+
+def _get(url, gap, retries=5):
     for attempt in range(retries):
-        time.sleep(REQUEST_GAP)
+        time.sleep(gap)
         try:
-            req = urllib.request.Request(q, headers={"User-Agent": UA})
-            with urllib.request.urlopen(req, timeout=30) as r:
-                return json.loads(r.read().decode("utf-8"))
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=40) as r:
+                return r.read()
         except urllib.error.HTTPError as exc:
-            wait = int(exc.headers.get("Retry-After") or 0) or 5 * 2 ** attempt
-            print(f"  ~ HTTP {exc.code}, waiting {wait}s", file=sys.stderr)
-            time.sleep(min(wait, 120))
+            if exc.code in (429, 503):
+                wait = int(exc.headers.get("Retry-After") or 0) or 10 * 2 ** attempt
+                print(f"  ~ HTTP {exc.code}, waiting {wait}s", file=sys.stderr)
+                time.sleep(min(wait, 120))
+                continue
+            raise LookupFailed(f"HTTP {exc.code} for {url[:100]}")
         except Exception as exc:
             print(f"  ~ {exc}, retrying", file=sys.stderr)
             time.sleep(5 * 2 ** attempt)
-    raise LookupFailed(url)
+    raise LookupFailed(url[:100])
 
+
+def api(base, params):
+    params = {"format": "json", "formatversion": "2", "maxlag": "5", **params}
+    return json.loads(_get(base + "?" + urllib.parse.urlencode(params), API_GAP))
+
+
+# ── Matching helpers ──────────────────────────────────────────────────────────
 
 def words(text):
     plain = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode()
@@ -94,22 +114,9 @@ def words(text):
 
 
 def key_words(name):
-    """Distinctive words of a place name (outside parentheses), minus generic ones."""
     main = re.sub(r"\(.*?\)", " ", name or "")
     kw = [w for w in words(main) if w not in STOPWORDS and len(w) > 2]
     return kw or [w for w in words(main) if len(w) > 2]
-
-
-def km(a_lat, a_lon, b_lat, b_lon):
-    r = 6371.0
-    p1, p2 = math.radians(a_lat), math.radians(b_lat)
-    dp, dl = p2 - p1, math.radians(b_lon - a_lon)
-    h = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * r * math.asin(math.sqrt(h))
-
-
-def in_nepal(lat, lon):
-    return NEPAL_BOX[0] <= lat <= NEPAL_BOX[1] and NEPAL_BOX[2] <= lon <= NEPAL_BOX[3]
 
 
 def title_matches(kw, title):
@@ -117,106 +124,206 @@ def title_matches(kw, title):
     return bool(kw) and all(w in tw for w in kw)
 
 
-def wiki_candidate(place):
-    """Return (commons_file_title, source_label) from a matching Wikipedia article, or None."""
-    name = re.sub(r"\(.*?\)", " ", place["name"]).strip()
-    kw = key_words(place["name"])
-    data = http_json(WIKI_API, {
-        "action": "query", "format": "json", "generator": "search",
-        "gsrsearch": f"{name} Nepal", "gsrlimit": 5,
-        "prop": "pageimages|coordinates", "piprop": "name", "pilicense": "free",
-        "colimit": 20,
-    })
-    pages = sorted((data.get("query") or {}).get("pages", {}).values(), key=lambda p: p.get("index", 99))
-    for p in pages:
-        title = p.get("title", "")
-        if title.lower().startswith(("list of", "lists of")) or not p.get("pageimage"):
-            continue
-        if not title_matches(kw, title):
-            continue
-        coords = (p.get("coordinates") or [{}])[0]
-        lat, lon = coords.get("lat"), coords.get("lon")
-        if lat is not None:
-            if place["lat"] is not None and km(place["lat"], place["lon"], lat, lon) > MAX_KM:
-                continue
-            if not in_nepal(lat, lon):
-                continue
-        return "File:" + p["pageimage"], f"Wikipedia: {title}"
-    return None
+def km(a_lat, a_lon, b_lat, b_lon):
+    p1, p2 = math.radians(a_lat), math.radians(b_lat)
+    dp, dl = p2 - p1, math.radians(b_lon - a_lon)
+    h = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * 6371.0 * math.asin(math.sqrt(h))
 
 
-def commons_candidate(place):
-    """Fallback: a Commons file whose title names the place."""
-    name = re.sub(r"\(.*?\)", " ", place["name"]).strip()
-    kw = key_words(place["name"])
-    data = http_json(COMMONS_API, {
-        "action": "query", "format": "json", "list": "search",
-        "srsearch": f'{name} Nepal filetype:bitmap', "srnamespace": 6, "srlimit": 10,
-    })
-    for hit in (data.get("query") or {}).get("search", []):
-        title = hit.get("title", "")
-        if re.search(r"\b(map|logo|flag|locator|diagram|stamp|coin)\b", title, re.I):
-            continue
-        if title_matches(kw, title.replace("File:", "")):
-            return title, "Wikimedia Commons search"
-    return None
+def in_nepal(lat, lon):
+    return NEPAL_BOX[0] <= lat <= NEPAL_BOX[1] and NEPAL_BOX[2] <= lon <= NEPAL_BOX[3]
 
+
+def article_ok(place, page):
+    """Accept a Wikipedia page as this place's article."""
+    title = page.get("title", "")
+    if page.get("missing") or not page.get("pageimage"):
+        return False
+    if title.lower().startswith(("list of", "lists of")):
+        return False
+    if not title_matches(key_words(place["name"]), title):
+        return False
+    coords = (page.get("coordinates") or [{}])[0]
+    lat, lon = coords.get("lat"), coords.get("lon")
+    if lat is not None:
+        if not in_nepal(lat, lon):
+            return False
+        if place["lat"] is not None and km(place["lat"], place["lon"], lat, lon) > MAX_KM:
+            return False
+    return True
+
+
+def title_variants(name):
+    main = re.sub(r"\(.*?\)", " ", name or "").strip()
+    main = re.sub(r"\s+", " ", main)
+    if not main:
+        return []
+    first_cap = main[0].upper() + main[1:]
+    title_case = " ".join(w[:1].upper() + w[1:] for w in main.split(" "))
+    return list(dict.fromkeys([first_cap, title_case]))
+
+
+# ── Phase 1: batched exact-title lookup ───────────────────────────────────────
+
+def phase_titles(places):
+    found = {}
+    for i in range(0, len(places), TITLE_BATCH):
+        chunk = places[i:i + TITLE_BATCH]
+        wanted = {}  # requested title -> [places]
+        for p in chunk:
+            for t in title_variants(p["name"]):
+                wanted.setdefault(t, []).append(p)
+        data = api(WIKI_API, {
+            "action": "query", "titles": "|".join(wanted), "redirects": "1",
+            "prop": "pageimages|coordinates", "piprop": "name", "pilicense": "free",
+            "colimit": "max",
+        })
+        q = data.get("query", {})
+        # Follow normalisation and redirects back to the requested title.
+        alias = {}
+        for step in ("normalized", "redirects"):
+            for m in q.get(step, []):
+                alias[m["to"]] = alias.get(m["from"], m["from"])
+        for page in q.get("pages", []):
+            requested = alias.get(page.get("title"), page.get("title"))
+            # A redirect chain can pass through a normalised title too.
+            requested = alias.get(requested, requested)
+            for p in wanted.get(requested, []):
+                if p["id"] not in found and article_ok(p, page):
+                    found[p["id"]] = ("File:" + page["pageimage"], f"Wikipedia: {page['title']}")
+        print(f"  titles {min(i + TITLE_BATCH, len(places))}/{len(places)}: {len(found)} matched")
+    return found
+
+
+# ── Phase 2: per-place search (opt-in) ────────────────────────────────────────
+
+def phase_search(places):
+    found = {}
+    for n, p in enumerate(places, 1):
+        name = re.sub(r"\(.*?\)", " ", p["name"]).strip()
+        data = api(WIKI_API, {
+            "action": "query", "generator": "search", "gsrsearch": f"{name} Nepal",
+            "gsrlimit": "5", "prop": "pageimages|coordinates", "piprop": "name",
+            "pilicense": "free", "colimit": "max",
+        })
+        pages = sorted(data.get("query", {}).get("pages", []), key=lambda pg: pg.get("index", 99))
+        for page in pages:
+            if article_ok(p, page):
+                found[p["id"]] = ("File:" + page["pageimage"], f"Wikipedia: {page['title']}")
+                break
+        if n % 25 == 0:
+            print(f"  search {n}/{len(places)}: {len(found)} matched")
+    return found
+
+
+# ── Phase 3: batched licence + size info ──────────────────────────────────────
 
 def strip_html(s):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", s or "")).strip()
 
 
-def file_info(file_title):
-    """Licence, credit and sized URLs for a Commons file, or None if unusable."""
-    data = http_json(COMMONS_API, {
-        "action": "query", "format": "json", "titles": file_title,
-        "prop": "imageinfo", "iiprop": "url|size|extmetadata|mime",
-        "iiurlwidth": LARGE_W,
-    })
-    pages = (data.get("query") or {}).get("pages", {})
-    for pid, p in pages.items():
-        if pid == "-1" or not p.get("imageinfo"):
-            return None  # not on Commons (e.g. local non-free file)
-        ii = p["imageinfo"][0]
-        if ii.get("mime") not in ("image/jpeg", "image/png", "image/webp"):
-            return None
-        if (ii.get("width") or 0) < MIN_WIDTH:
-            return None
-        meta = ii.get("extmetadata", {})
-        lic = strip_html(meta.get("LicenseShortName", {}).get("value"))
-        if not lic or "fair use" in lic.lower() or "non-free" in lic.lower():
-            return None
-        large = ii.get("thumburl") or ii["url"]
-        card = re.sub(r"/(\d+)px-", f"/{CARD_W}px-", large) if "/thumb/" in large else large
-        return {
-            "url": large,
-            "card_url": card,
-            "width": ii.get("thumbwidth") or ii.get("width"),
-            "height": ii.get("thumbheight") or ii.get("height"),
-            "file": file_title,
-            "source_page": ii.get("descriptionurl"),
-            "author": strip_html(meta.get("Artist", {}).get("value"))[:160] or "Unknown",
-            "license": lic,
-            "license_url": meta.get("LicenseUrl", {}).get("value"),
-        }
-    return None
+def phase_info(file_titles):
+    info = {}
+    titles = sorted(set(file_titles))
+    for i in range(0, len(titles), INFO_BATCH):
+        data = api(COMMONS_API, {
+            "action": "query", "titles": "|".join(titles[i:i + INFO_BATCH]),
+            "prop": "imageinfo", "iiprop": "url|size|extmetadata|mime",
+            "iiurlwidth": str(SOURCE_W),
+        })
+        q = data.get("query", {})
+        norm = {m["to"]: m["from"] for m in q.get("normalized", [])}
+        for page in q.get("pages", []):
+            ii = (page.get("imageinfo") or [None])[0]
+            if page.get("missing") or not ii:
+                continue  # not on Commons (e.g. a local non-free file)
+            if ii.get("mime") not in ("image/jpeg", "image/png", "image/webp"):
+                continue
+            if (ii.get("width") or 0) < MIN_WIDTH:
+                continue
+            meta = ii.get("extmetadata", {})
+            lic = strip_html(meta.get("LicenseShortName", {}).get("value"))
+            if not lic or "fair use" in lic.lower() or "non-free" in lic.lower():
+                continue
+            title = page["title"]
+            info[norm.get(title, title)] = info[title] = {
+                "remote_url": ii.get("thumburl") or ii["url"],
+                "file": title,
+                "source_page": ii.get("descriptionurl"),
+                "author": strip_html(meta.get("Artist", {}).get("value"))[:160] or "Unknown",
+                "license": lic,
+                "license_url": meta.get("LicenseUrl", {}).get("value"),
+            }
+    return info
 
 
-def resolve(place):
-    for finder in (wiki_candidate, commons_candidate):
-        found = finder(place)
-        if found:
-            info = file_info(found[0])
-            if info:
-                info["matched_via"] = found[1]
-                return info
-    return None
+# ── Phase 4: download once, store resized WebP ────────────────────────────────
+
+def local_paths(pid):
+    return os.path.join(IMG_DIR, f"{pid}-l.webp"), os.path.join(IMG_DIR, f"{pid}-c.webp")
+
+
+def download(pid, rec):
+    from PIL import Image  # Pillow, already in the backend venv
+
+    large, card = local_paths(pid)
+    if os.path.exists(large) and os.path.exists(card):
+        return True
+    raw = _get(rec["remote_url"], DOWNLOAD_GAP)
+    with Image.open(io.BytesIO(raw)) as im:
+        im = im.convert("RGB")
+        os.makedirs(IMG_DIR, exist_ok=True)
+        for path, width, quality in ((large, LARGE_W, 80), (card, CARD_W, 76)):
+            copy = im.copy()
+            if copy.width > width:
+                copy = copy.resize((width, round(copy.height * width / copy.width)), Image.LANCZOS)
+            copy.save(path, "WEBP", quality=quality, method=5)
+            if path == large:
+                rec["width"], rec["height"] = copy.width, copy.height
+    return True
+
+
+# ── Driver ────────────────────────────────────────────────────────────────────
+
+def load_out():
+    """(places mapping, set of place ids already tried by exact title)."""
+    if os.path.exists(OUT_PATH):
+        with open(OUT_PATH, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data.get("places", {}), set(data.get("title_tried", []))
+    return {}, set()
+
+
+def save(out, tried):
+    os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
+    tmp = OUT_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump({
+            "source": "Wikimedia Commons (free licences); see each entry for author and licence",
+            "generated_by": "maintenance/fetch_web_images.py",
+            "title_tried": sorted(tried, key=int),
+            "places": out,
+        }, fh, ensure_ascii=False, indent=1, sort_keys=True)
+    os.replace(tmp, OUT_PATH)
+
+
+def upgrade_legacy(rec):
+    """Entries from the v1 script stored sized remote URLs instead of remote_url."""
+    if rec and "remote_url" not in rec:
+        rec["remote_url"] = re.sub(r"/\d+px-", f"/{SOURCE_W}px-", rec.get("url") or "")
+        for k in ("url", "card_url", "matched_via_v1"):
+            rec.pop(k, None)
+    return rec
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=0)
-    ap.add_argument("--refresh", action="store_true")
+    ap.add_argument("--refresh", action="store_true", help="forget previous lookups")
+    ap.add_argument("--search", action="store_true", help="also run the slow per-place search")
+    ap.add_argument("--max-search", type=int, default=100)
+    ap.add_argument("--download-only", action="store_true")
     args = ap.parse_args()
 
     con = sqlite3.connect(DB_PATH)
@@ -225,45 +332,53 @@ def main():
     if args.limit:
         places = places[: args.limit]
 
-    out = {}
-    if os.path.exists(OUT_PATH) and not args.refresh:
-        with open(OUT_PATH, encoding="utf-8") as fh:
-            out = json.load(fh).get("places", {})
-    todo = [p for p in places if p["id"] not in out]
-    print(f"{len(places)} places, {len(todo)} to look up")
+    if args.refresh:
+        out, tried = {}, set()
+    else:
+        loaded, tried = load_out()
+        out = {k: upgrade_legacy(v) for k, v in loaded.items()}
+    t0 = time.time()
 
-    def work(p):
+    if not args.download_only:
+        # Title lookup for places never tried by title (tracked separately from search).
+        todo = [p for p in places if not out.get(p["id"]) and p["id"] not in tried]
+        print(f"phase 1: title lookup for {len(todo)} places")
+        hits = phase_titles(todo)
+
+        searched = {}
+        if args.search:
+            rest = [p for p in places if not out.get(p["id"]) and p["id"] not in hits
+                    and out.get(p["id"], "untried") == "untried"][: args.max_search]
+            print(f"phase 2: search for {len(rest)} places")
+            searched = phase_search(rest)
+            for p in rest:
+                if p["id"] not in searched:
+                    out[p["id"]] = None  # searched, nothing reliable: skip next time
+        hits.update(searched)
+
+        print(f"phase 3: licence info for {len(hits)} files")
+        info = phase_info(f for f, _ in hits.values())
+        for pid, (file_title, via) in hits.items():
+            rec = info.get(file_title)
+            if rec:
+                out[pid] = {**rec, "matched_via": via}
+        tried.update(p["id"] for p in todo)
+        save(out, tried)
+
+    entries = [(pid, rec) for pid, rec in out.items() if rec]
+    print(f"phase 4: download {len(entries)} images (existing files are skipped)")
+    failed = 0
+    for n, (pid, rec) in enumerate(entries, 1):
         try:
-            return p, resolve(p)
+            download(pid, rec)
         except Exception as exc:
-            print(f"  ! {p['id']} {p['name']}: {exc} (will retry next run)", file=sys.stderr)
-            return p, LookupFailed
-
-    done = 0
-    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        for p, info in pool.map(work, todo):
-            if info is LookupFailed:
-                continue
-            out[p["id"]] = info  # None = looked up, nothing reliable found
-            done += 1
-            if done % 50 == 0:
-                save(out)
-                print(f"  {done}/{len(todo)}  matched so far: {sum(1 for v in out.values() if v)}")
-    save(out)
-    hits = sum(1 for v in out.values() if v)
-    print(f"done: {hits}/{len(out)} places have a web image -> {OUT_PATH}")
-
-
-def save(out):
-    os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
-    tmp = OUT_PATH + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump({
-            "source": "Wikimedia Commons (free licences); see each entry for author and licence",
-            "generated_by": "maintenance/fetch_web_images.py",
-            "places": out,
-        }, fh, ensure_ascii=False, indent=1, sort_keys=True)
-    os.replace(tmp, OUT_PATH)
+            failed += 1
+            print(f"  ! {pid}: {exc}", file=sys.stderr)
+        if n % 25 == 0:
+            save(out, tried)
+            print(f"  downloaded {n}/{len(entries)}")
+    save(out, tried)
+    print(f"done in {time.time() - t0:.0f}s: {len(entries)} mapped, {failed} downloads failed")
 
 
 if __name__ == "__main__":
