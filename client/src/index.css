@@ -2,90 +2,160 @@
 @import 'leaflet/dist/leaflet.css';
 
 /* ================================================================
-   SUBHAYATRA — UNIFIED DESIGN SYSTEM
-   Modern travel industry palette: Navy · Amber · Crimson · Warm White
-   Single source of truth — all colors defined here as Tailwind tokens
+   SUBHAYATRA — DESIGN SYSTEM  ·  "Himalayan Light"
+   A season-aware Nepal trip planner. Quiet, bright surfaces so the
+   photography and the trip carry the page; one warm accent.
+
+     Snow        #FBFBFC  page            Night   #12151C  ink / dark UI
+     Glacier     #2D6CDF  links, focus    Marigold #E09A12 primary action
+     Rhododendron #C8323C rare emphasis (Nepal's national flower)
+
+   Token NAMES are kept from the previous system (navy / amber /
+   surface / crimson) so every existing page re-skins from here.
+   Tailwind's default gray / slate / blue / purple ... scales are
+   remapped below so stray utility colours land on the same palette —
+   the five colours of a prayer flag (blue, white, red, green, yellow)
+   stay distinct, everything else folds into glacier blue.
    ================================================================ */
 
 @theme {
-  /* ── Brand Navy (primary) ── */
-  --color-navy-950: #060D16;
-  --color-navy-900: #0C1929;
-  --color-navy-800: #142034;
-  --color-navy-700: #1D3461;
-  --color-navy-600: #1A4B8C;
-  --color-navy-500: #2563EB;
-  --color-navy-400: #5B8FCC;
-  --color-navy-300: #93B8DC;
-  --color-navy-200: #C4D9EE;
-  --color-navy-100: #EBF2FA;
-  --color-navy-50:  #F4F8FD;
+  /* ── Type ── system faces: SF Pro / New York on Apple devices,
+     Segoe / Roboto elsewhere. Zero font downloads. */
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
 
-  /* ── Amber / Gold (accent) ── */
-  --color-amber-700: #92400E;
-  --color-amber-600: #B45309;
-  --color-amber-500: #D97706;
-  --color-amber-400: #F59E0B;
-  --color-amber-300: #FCD34D;
-  --color-amber-200: #FDE68A;
-  --color-amber-100: #FEF3C7;
-  --color-amber-50:  #FFFBEB;
+  /* ── Night → Glacier ("navy"): 950–700 are ink / dark surfaces,
+     600–50 are the glacier-blue interactive scale ── */
+  --color-navy-950: #0B0D12;
+  --color-navy-900: #12151C;
+  --color-navy-800: #1A1E27;
+  --color-navy-700: #262B36;
+  --color-navy-600: #1F57C2;
+  --color-navy-500: #2D6CDF;
+  --color-navy-400: #6E97E6;
+  --color-navy-300: #A9C1EE;
+  --color-navy-200: #D3E0F7;
+  --color-navy-100: #ECF2FC;
+  --color-navy-50:  #F5F8FE;
 
-  /* ── Crimson / Nepal Red (CTA & heritage) ── */
-  --color-crimson-700: #7F1D1D;
-  --color-crimson-600: #991B1B;
-  --color-crimson-500: #BC2A2A;
-  --color-crimson-400: #EF4444;
-  --color-crimson-100: #FEE2E2;
-  --color-crimson-50:  #FFF5F5;
+  /* ── Marigold ("amber") — the one warm accent ── */
+  --color-amber-700: #8A5A06;
+  --color-amber-600: #B07408;
+  --color-amber-500: #E09A12;
+  --color-amber-400: #EDAE33;
+  --color-amber-300: #F5C463;
+  --color-amber-200: #FADB9C;
+  --color-amber-100: #FDEFD0;
+  --color-amber-50:  #FFF8EB;
 
-  /* ── Warm Neutral Surfaces ── */
-  --color-surface-950: #0C0A09;
-  --color-surface-900: #1C1917;
-  --color-surface-800: #292524;
-  --color-surface-700: #44403C;
-  --color-surface-600: #78716C;
-  --color-surface-500: #A8A29E;
-  --color-surface-400: #D6D3D1;
-  --color-surface-300: #E7E5E4;
-  --color-surface-200: #F0EDE8;
-  --color-surface-100: #F7F4F0;
-  --color-surface-50:  #FAFAF8;
+  /* ── Rhododendron ("crimson") ── */
+  --color-crimson-700: #8A1F27;
+  --color-crimson-600: #A8272F;
+  --color-crimson-500: #C8323C;
+  --color-crimson-400: #E0565F;
+  --color-crimson-100: #FBE3E4;
+  --color-crimson-50:  #FDF3F3;
+
+  /* ── Cool neutral surfaces ── */
+  --color-surface-950: #0F1014;
+  --color-surface-900: #1B1C21;
+  --color-surface-800: #2A2C33;
+  --color-surface-700: #464955;
+  --color-surface-600: #6E7180;
+  --color-surface-500: #9A9CA6;
+  --color-surface-400: #C9CAD1;
+  --color-surface-300: #E2E2E7;
+  --color-surface-200: #EDEDF0;
+  --color-surface-100: #F5F5F7;
+  --color-surface-50:  #FBFBFC;
+
+  /* ── Tailwind default neutrals → one cool neutral scale ── */
+  --color-gray-50: #F8F8FA;   --color-slate-50: #F8F8FA;
+  --color-gray-100: #F2F2F5;  --color-slate-100: #F2F2F5;
+  --color-gray-200: #E6E6EB;  --color-slate-200: #E6E6EB;
+  --color-gray-300: #D4D5DC;  --color-slate-300: #D4D5DC;
+  --color-gray-400: #A3A5B0;  --color-slate-400: #A3A5B0;
+  --color-gray-500: #7A7D89;  --color-slate-500: #7A7D89;
+  --color-gray-600: #5B5E6A;  --color-slate-600: #5B5E6A;
+  --color-gray-700: #41434D;  --color-slate-700: #41434D;
+  --color-slate-750: #31333B;
+  --color-gray-800: #2A2C33;  --color-slate-800: #2A2C33;
+  --color-gray-900: #1B1C21;  --color-slate-900: #1B1C21;
+  --color-gray-950: #0F1014;  --color-slate-950: #0F1014;
+
+  /* ── Glacier blue: blue / sky / cyan / indigo / violet / purple /
+     fuchsia / pink all fold into one family ── */
+  --color-blue-50: #F5F8FE;   --color-indigo-50: #F5F8FE;  --color-purple-50: #F6F6FD;  --color-violet-50: #F6F6FD;
+  --color-blue-100: #ECF2FC;  --color-indigo-100: #ECF2FC; --color-purple-100: #ECEDFA; --color-violet-100: #ECEDFA;
+  --color-blue-200: #D3E0F7;  --color-indigo-200: #D3E0F7; --color-purple-200: #D6D8F4; --color-violet-200: #D6D8F4;
+  --color-blue-300: #A9C1EE;  --color-indigo-300: #A9C1EE; --color-purple-300: #B1B5EA; --color-violet-300: #B1B5EA;
+  --color-blue-400: #6E97E6;  --color-indigo-400: #5F84DA; --color-purple-400: #7C82D8; --color-violet-400: #7C82D8;
+  --color-blue-500: #2D6CDF;  --color-indigo-500: #2A5FCC; --color-purple-500: #4F57C4; --color-violet-500: #4F57C4;
+  --color-blue-600: #1F57C2;  --color-indigo-600: #1E4DAE; --color-purple-600: #3D44A8; --color-violet-600: #3D44A8;
+  --color-blue-700: #1A4699;  --color-indigo-700: #193F8C; --color-purple-700: #313684; --color-violet-700: #313684;
+  --color-blue-800: #173A7A;  --color-indigo-800: #163570; --color-purple-800: #282C69; --color-violet-800: #282C69;
+  --color-blue-900: #142F60;  --color-indigo-900: #132B58; --color-purple-900: #20234F; --color-violet-900: #20234F;
+  --color-blue-950: #0E1F40;  --color-indigo-950: #0E1D3B; --color-purple-950: #151734; --color-violet-950: #151734;
+  --color-sky-400: #6E97E6;   --color-sky-500: #2D6CDF;    --color-cyan-400: #6E97E6;   --color-cyan-500: #2D6CDF;
+  --color-pink-400: #E0565F;  --color-pink-500: #C8323C;   --color-pink-600: #A8272F;
+  --color-fuchsia-500: #4F57C4; --color-rose-500: #C8323C; --color-rose-600: #A8272F;
+
+  /* ── Prayer-flag yellow / red / green stay semantic ── */
+  --color-yellow-400: #EDAE33; --color-yellow-500: #E09A12;
+  --color-orange-400: #EDAE33; --color-orange-500: #E09A12; --color-orange-600: #B07408;
+  --color-red-50: #FDF3F3; --color-red-100: #FBE3E4; --color-red-400: #E0565F; --color-red-500: #C8323C; --color-red-600: #A8272F; --color-red-700: #8A1F27;
+  --color-green-500: #2E9E5B; --color-green-600: #23834A; --color-emerald-500: #2E9E5B; --color-emerald-600: #23834A;
+  --color-teal-400: #4FB38A; --color-teal-500: #2E9E5B; --color-teal-600: #23834A;
 
   /* ── Semantic ── */
-  --color-success:     #16A34A;
-  --color-success-bg:  #F0FDF4;
-  --color-warning:     #D97706;
-  --color-warning-bg:  #FFFBEB;
-  --color-error:       #DC2626;
-  --color-error-bg:    #FEF2F2;
-  --color-info:        #1A4B8C;
-  --color-info-bg:     #EBF2FA;
+  --color-success:     #23834A;
+  --color-success-bg:  #EEF8F2;
+  --color-warning:     #B07408;
+  --color-warning-bg:  #FFF8EB;
+  --color-error:       #C8323C;
+  --color-error-bg:    #FDF3F3;
+  --color-info:        #1F57C2;
+  --color-info-bg:     #ECF2FC;
+
+  /* ── Depth: soft, wide, low-opacity shadows (no hard grey drop) ── */
+  --shadow-sm: 0 1px 2px rgb(18 21 28 / 0.05);
+  --shadow: 0 1px 3px rgb(18 21 28 / 0.06), 0 1px 2px rgb(18 21 28 / 0.04);
+  --shadow-md: 0 4px 14px -4px rgb(18 21 28 / 0.08);
+  --shadow-lg: 0 10px 30px -10px rgb(18 21 28 / 0.12);
+  --shadow-xl: 0 18px 44px -16px rgb(18 21 28 / 0.16);
+  --shadow-2xl: 0 30px 70px -24px rgb(18 21 28 / 0.22);
+
+  /* ── Motion ── */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 /* ── CSS custom properties for runtime theming ── */
 :root {
-  --page-bg:        #FAFAF8;
+  --page-bg:        #FBFBFC;
   --card-bg:        #FFFFFF;
-  --card-bg-subtle: #F7F4F0;
-  --text-primary:   #111827;
-  --text-secondary: #374151;
-  --text-muted:     #6B7280;
-  --text-subtle:    #9CA3AF;
-  --border:         #E5E7EB;
-  --border-muted:   #F3F4F6;
+  --card-bg-subtle: #F5F5F7;
+  --text-primary:   #12151C;
+  --text-secondary: #41434D;
+  --text-muted:     #6E7180;
+  --text-subtle:    #9A9CA6;
+  --border:         #E2E2E7;
+  --border-muted:   #EDEDF0;
+  color-scheme: light;
 }
 
 .dark {
-  --page-bg:        #0C1929;
-  --card-bg:        #142034;
-  --card-bg-subtle: #1D3461;
-  --text-primary:   #F9FAFB;
-  --text-secondary: #E5E7EB;
-  --text-muted:     #9CA3AF;
-  --text-subtle:    #6B7280;
-  --border:         #1D3461;
-  --border-muted:   #142034;
+  --page-bg:        #0B0D12;
+  --card-bg:        #12151C;
+  --card-bg-subtle: #1A1E27;
+  --text-primary:   #F5F5F7;
+  --text-secondary: #D4D5DC;
+  --text-muted:     #A3A5B0;
+  --text-subtle:    #7A7D89;
+  --border:         #262B36;
+  --border-muted:   #1A1E27;
+  color-scheme: dark;
 }
 
 /* Backdrop blur for section navigation */
@@ -1240,3 +1310,170 @@ html {
   overflow-y: auto;
   overflow-x: hidden;
 }
+
+/* ================================================================
+   SMOOTH LAYER — global craft rules (appended last so they win over
+   the legacy styles above; written with :where() so any Tailwind
+   utility on an element still overrides them).
+   ================================================================ */
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+  scroll-padding-top: 4.5rem; /* anchor targets clear the fixed header */
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--page-bg);
+  color: var(--text-primary);
+  font-feature-settings: "kern", "liga", "calt";
+}
+
+/* Size-specific tracking: large type tightens, small type stays open. */
+:where(h1, h2, .display) {
+  letter-spacing: -0.022em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+:where(h3, h4) {
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+:where(p, li) {
+  text-wrap: pretty;
+}
+
+/* Press feedback on pointer-down — instant, then eases back. */
+:where(button, [role="button"], a.press):not(:disabled) {
+  transition-property: color, background-color, border-color, box-shadow, opacity, scale, transform;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-out-soft);
+}
+:where(button, [role="button"], a.press):not(:disabled):active {
+  scale: 0.97;
+  transition-duration: 80ms;
+}
+
+/* One focus ring everywhere: glacier, offset, keyboard only. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-navy-500);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+::selection {
+  background: var(--color-amber-200);
+  color: var(--color-navy-950);
+}
+
+/* Quiet scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(122 125 137 / 0.35) transparent;
+}
+
+/* ── Materials: translucent chrome that content scrolls under ── */
+.material-bar {
+  background: rgb(251 251 252 / 0.72);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+.dark .material-bar {
+  background: rgb(11 13 18 / 0.72);
+}
+.material-sheet {
+  background: rgb(255 255 255 / 0.86);
+  backdrop-filter: saturate(180%) blur(28px);
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
+}
+.dark .material-sheet {
+  background: rgb(18 21 28 / 0.88);
+}
+
+/* ── Shelves: horizontal, snap-scrolling rows of large tiles ── */
+.shelf {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(78vw, 22rem);
+  gap: 1rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--shelf-inset, 1rem);
+  padding-inline: var(--shelf-inset, 1rem);
+  padding-bottom: 0.5rem;
+  scrollbar-width: none;
+}
+.shelf::-webkit-scrollbar { display: none; }
+.shelf > * { scroll-snap-align: start; }
+@media (min-width: 1024px) {
+  .shelf { grid-auto-columns: 22rem; gap: 1.25rem; }
+}
+
+/* ── Tiles: image cards that respond, not bounce ── */
+.tile-media {
+  transition: scale 600ms var(--ease-out-soft);
+}
+@media (hover: hover) {
+  .tile:hover .tile-media { scale: 1.04; }
+}
+
+/* ── One orchestrated page-load moment: the hero settles in ── */
+@keyframes hero-settle {
+  from { opacity: 0; scale: 1.06; }
+  to   { opacity: 1; scale: 1; }
+}
+@keyframes rise-in {
+  from { opacity: 0; translate: 0 14px; }
+  to   { opacity: 1; translate: 0 0; }
+}
+.hero-media { animation: hero-settle 1400ms var(--ease-out-soft) both; }
+.hero-copy  { animation: rise-in 900ms var(--ease-out-soft) 200ms both; }
+
+/* Theme switches ease instead of flashing */
+html.theme-transition,
+html.theme-transition * {
+  transition: background-color 300ms ease, border-color 300ms ease, color 300ms ease !important;
+}
+
+/* ── Accessibility preferences ── */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+  .tile:hover .tile-media { scale: 1; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .material-bar { background: var(--page-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .material-sheet { background: var(--card-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .material-bar, .material-sheet { background: var(--card-bg); border-color: var(--text-primary); }
+}
+
+/* ── Season sky (homepage hero): registered properties so the palette
+   eases between seasons instead of snapping ── */
+@property --sky-top    { syntax: "<color>"; inherits: true; initial-value: #0D2650; }
+@property --sky-bottom { syntax: "<color>"; inherits: true; initial-value: #F0B867; }
+@property --ridge-far  { syntax: "<color>"; inherits: true; initial-value: #6F86AE; }
+@property --ridge-mid  { syntax: "<color>"; inherits: true; initial-value: #3C4E72; }
+@property --sky-glow   { syntax: "<color>"; inherits: true; initial-value: #FFD58A; }
+
+.season-sky {
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-top) 18%, var(--sky-bottom) 100%);
+  transition: --sky-top 900ms var(--ease-out-soft), --sky-bottom 900ms var(--ease-out-soft),
+    --ridge-far 900ms var(--ease-out-soft), --ridge-mid 900ms var(--ease-out-soft),
+    --sky-glow 900ms var(--ease-out-soft);
+}
+
+/* Header over the homepage hero: clear background, light text. */
+.header-overlay { background: transparent; }
+.header-overlay :is(a, button, span):not(.keep-color) { color: rgb(255 255 255 / 0.92); }
+.header-overlay :is(a, button):hover { background-color: rgb(255 255 255 / 0.12); }
+.header-overlay button.bg-navy-900 { background: #fff; color: var(--color-navy-950); }

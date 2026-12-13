@@ -6,6 +6,7 @@ import Seo from "../components/Seo";
 import Footer from "../components/footer/Footer";
 import imageService from "../services/imageService";
 import { API_URL } from "../config/api";
+import PriceTag from "../components/PriceTag";
 
 export default function PlaceDetailView() {
   const { placeId } = useParams();
@@ -269,11 +270,7 @@ export default function PlaceDetailView() {
                 </p>
                 
                 {/* Price Range */}
-                <div className={`inline-block px-4 py-2 rounded-lg ${
-                  theme === 'dark' ? 'bg-navy-100/30 text-amber-400' : 'bg-navy-50 text-navy-500'
-                }`}>
-                  <span className="font-semibold text-lg">💰 {hotel.price_range || 'Price not available'}</span>
-                </div>
+                <PriceTag value={hotel.price_range} per="night" size="md" />
               </div>
               
               <div className="flex items-center gap-2 ml-4">
@@ -432,11 +429,7 @@ export default function PlaceDetailView() {
                 </p>
                 
                 {/* Price Range */}
-                <div className={`inline-block px-4 py-2 rounded-lg ${
-                  theme === 'dark' ? 'bg-success-bg/30 text-success' : 'bg-success-bg text-success'
-                }`}>
-                  <span className="font-semibold text-lg">💰 {restaurant.price_range || 'Price not available'}</span>
-                </div>
+                <PriceTag value={restaurant.price_range} per="person" size="md" />
               </div>
               
               <div className="flex items-center gap-2 ml-4">
@@ -920,11 +913,7 @@ export default function PlaceDetailView() {
                           {hotel.rating?.toFixed(1)}
                         </span>
                       </div>
-                      <span className={`text-sm font-semibold ${
-                        theme === 'dark' ? 'text-amber-400' : 'text-navy-600'
-                      }`}>
-                        {hotel.price_range}
-                      </span>
+                      <PriceTag value={hotel.price_range} per="night" />
                     </div>
                   </div>
                 </div>
@@ -983,11 +972,7 @@ export default function PlaceDetailView() {
                           {restaurant.rating?.toFixed(1)}
                         </span>
                       </div>
-                      <span className={`text-sm font-semibold ${
-                        theme === 'dark' ? 'text-amber-400' : 'text-navy-600'
-                      }`}>
-                        {restaurant.price_range}
-                      </span>
+                      <PriceTag value={restaurant.price_range} per="person" />
                     </div>
                   </div>
                 </div>

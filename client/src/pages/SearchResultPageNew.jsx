@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext";
-import { useUser } from "@clerk/clerk-react";
 import {
   FaArrowLeft, FaSearch, FaSpinner, FaMapMarkerAlt,
   FaStar, FaHotel, FaUtensils, FaMountain, FaChevronRight
 } from "react-icons/fa";
 import { API_URL as API } from "../config/api";
+import PriceTag from "../components/PriceTag";
 
 // ── Single card ───────────────────────────────────────────────────────────────
 function Card({ item, type, theme, navigate }) {
@@ -107,10 +107,8 @@ function Card({ item, type, theme, navigate }) {
             {item.description}
           </p>
         )}
-        {item.price_range && (
-          <p className={`text-xs font-semibold ${accentText}`}>
-            {item.price_range}
-          </p>
+        {(type === "hotel" || type === "restaurant") && (
+          <PriceTag value={item.price_range} per={type === "restaurant" ? "person" : "night"} />
         )}
       </div>
     </div>
@@ -160,7 +158,6 @@ export default function SearchResultPage() {
   const { theme } = useTheme();
   const navigate  = useNavigate();
   const location  = useLocation();
-  const { user, isSignedIn, isLoaded } = useUser();
 
   const [places,      setPlaces]      = useState([]);
   const [hotels,      setHotels]      = useState([]);
@@ -175,22 +172,15 @@ export default function SearchResultPage() {
   const total = places.length + hotels.length + restaurants.length;
 
   useEffect(() => {
-    if (!isLoaded || !query) return;
-    if (!isSignedIn || !user) {
-      setError("Please sign in to search.");
-      return;
-    }
+    if (!query) return;
 
     let cancelled = false;
     setIsLoading(true);
     setError(null);
 
-    fetch(
-      `${API}/api/search?q=${encodeURIComponent(query)}&category=${category}`,
-      { headers: { "X-Clerk-User-Id": user.id, "X-Clerk-User-Name": user.fullName || "" } }
-    )
+    // Open to everyone; the auth token (when signed in) is attached by authFetch.
+    fetch(`${API}/api/search?q=${encodeURIComponent(query)}&category=${category}`)
       .then(res => {
-        if (res.status === 401) throw new Error("Please sign in to search.");
         if (!res.ok) throw new Error(`Server error ${res.status}`);
         return res.json();
       })
@@ -204,7 +194,7 @@ export default function SearchResultPage() {
       .finally(() => { if (!cancelled) setIsLoading(false); });
 
     return () => { cancelled = true; };
-  }, [query, category, isLoaded, isSignedIn, user]);
+  }, [query, category]);
 
   return (
     <div className={`min-h-screen ${theme === "dark" ? "bg-navy-900 text-white" : "bg-slate-50 text-slate-900"}`}>

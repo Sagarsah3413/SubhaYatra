@@ -15,18 +15,11 @@ initAnalytics();
 
 // Optimized theme initialization - apply immediately to prevent flash
 const initializeTheme = () => {
+  // Saved choice wins; otherwise follow the OS (nothing is persisted here).
   const savedTheme = localStorage.getItem('theme');
-  const theme = savedTheme || 'dark';
-  
-  if (theme === 'dark') {
-    document.documentElement.classList.add('dark');
-  } else {
-    document.documentElement.classList.remove('dark');
-  }
-  
-  if (!savedTheme) {
-    localStorage.setItem('theme', 'dark');
-  }
+  const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  const theme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : (prefersDark ? 'dark' : 'light');
+  document.documentElement.classList.toggle('dark', theme === 'dark');
 };
 
 // Initialize theme immediately

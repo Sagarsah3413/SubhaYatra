@@ -9,31 +9,9 @@ let weatherCache = {
   timestamp: 0
 };
 
-// Optimized fallback weather data
-const getFallbackWeather = () => {
-  const conditions = [
-    { condition: 'Sunny', icon: '☀️', temp: 22 },
-    { condition: 'Partly Cloudy', icon: '⛅', temp: 19 },
-    { condition: 'Clear', icon: '🌤️', temp: 24 }
-  ];
-  
-  const randomCondition = conditions[Math.floor(Math.random() * conditions.length)];
-  
-  return {
-    location: 'Kathmandu, Nepal',
-    temperature: randomCondition.temp + Math.floor(Math.random() * 6) - 3,
-    condition: randomCondition.condition,
-    humidity: Math.floor(Math.random() * 30) + 50,
-    icon: randomCondition.icon,
-    windSpeed: Math.floor(Math.random() * 10) + 5,
-    pressure: Math.floor(Math.random() * 20) + 1010,
-    lastUpdated: new Date().toLocaleTimeString('en-US', { 
-      hour12: false, 
-      hour: '2-digit', 
-      minute: '2-digit' 
-    })
-  };
-};
+// No API key / request failed: return null so the UI shows nothing rather
+// than invented conditions presented as live weather.
+const getFallbackWeather = () => null;
 
 // Optimized weather icon mapping
 const getWeatherIcon = (code) => {
