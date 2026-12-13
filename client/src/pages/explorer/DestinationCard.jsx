@@ -9,10 +9,28 @@ import {
 } from './explorerUtils';
 
 /**
- * A single destination card — photography-led, editorial.
- * Navigates to the existing detail route (/place/:id) on click, matching
- * how other listings (RecommendationResults, similar places) navigate.
+ * One destination in the Explorer grid.
+ *
+ * Photo first, then the three facts a planner needs — season, difficulty,
+ * access — and a factual "why this matches" line built from the active
+ * filters. Confidence and approximate-location notes stay visible.
+ * Navigates to /place/:id.
  */
+
+const DIFFICULTY_DOTS = { Easy: 1, Moderate: 2, Hard: 3 };
+
+// Dataset names are often lowercase; capitalise word starts, including after ( / -.
+const displayName = (name = '') => name.replace(/(^|[\s(/-])(\p{Ll})/gu, (m, sep, ch) => sep + ch.toUpperCase());
+
+function Fact({ label, children, className = '' }) {
+  return (
+    <div className={`min-w-0 ${className}`}>
+      <dt className="text-[12px] text-surface-500 dark:text-slate-500">{label}</dt>
+      <dd className="mt-0.5 truncate text-[14px] font-medium text-navy-900 dark:text-slate-100">{children}</dd>
+    </div>
+  );
+}
+
 export default function DestinationCard({ dest, filters }) {
   const navigate = useNavigate();
   const [imgFailed, setImgFailed] = useState(false);
@@ -22,6 +40,7 @@ export default function DestinationCard({ dest, filters }) {
   const confidence = accessConfidenceLabel(dest.access_confidence);
   const why = buildWhyMatches(dest, filters);
   const district = titleCase(dest.district);
+  const dots = DIFFICULTY_DOTS[dest.difficulty] || 0;
 
   const goToDetail = () => navigate(`/place/${dest.id}`);
   const onKeyDown = (e) => {
@@ -31,14 +50,6 @@ export default function DestinationCard({ dest, filters }) {
     }
   };
 
-  // Confidence tier styling (amber is the single accent; low uses crimson text).
-  const confidenceClass =
-    confidence.tier === 'low'
-      ? 'text-crimson-600 dark:text-crimson-400'
-      : confidence.tier === 'medium'
-        ? 'text-surface-600 dark:text-slate-400'
-        : 'text-navy-700 dark:text-slate-300';
-
   return (
     <article
       role="link"
@@ -46,93 +57,76 @@ export default function DestinationCard({ dest, filters }) {
       onClick={goToDetail}
       onKeyDown={onKeyDown}
       aria-label={`View details for ${dest.name}`}
-      className="group flex flex-col overflow-hidden rounded-lg border border-surface-300 bg-white
-                 transition-shadow duration-200 hover:shadow-md cursor-pointer
-                 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400
-                 dark:border-navy-700 dark:bg-navy-900"
+      className="tile group flex cursor-pointer flex-col rounded-[22px] focus-visible:outline-offset-4"
     >
-      {/* Photo — restrained 16:10 band keeps the small source thumbnails close to
-          native size (avoids upscaling) while keeping the grid visually uniform. */}
-      <div className="relative aspect-[16/10] overflow-hidden bg-surface-100 dark:bg-navy-800">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-[22px] bg-surface-200 dark:bg-navy-800">
         {imageUrl && !imgFailed ? (
           <img
             src={imageUrl}
             alt={dest.name}
             loading="lazy"
+            decoding="async"
             onError={() => setImgFailed(true)}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            className="tile-media h-full w-full object-cover"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-surface-500 dark:text-slate-500">
-            <span className="text-xs font-medium uppercase tracking-wide">Image unavailable</span>
+          <div className="flex h-full w-full items-center justify-center">
+            <svg viewBox="0 0 28 20" className="h-8 w-12 text-surface-400 dark:text-navy-700" aria-hidden="true">
+              <path d="M1 18 L8 7 L11.5 11.5 L16 3 L21 11 L23.5 8.5 L27 18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+            </svg>
+            <span className="sr-only">No photo available</span>
           </div>
         )}
 
         {dest.permit_hint && (
-          <span className="absolute left-3 top-3 rounded bg-navy-900/85 px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-white">
+          <span className="material-sheet absolute left-3 top-3 rounded-full px-2.5 py-1 text-[12px] font-medium text-navy-900 dark:text-white">
             Permit likely
           </span>
         )}
       </div>
 
-      {/* Body */}
-      <div className="flex flex-1 flex-col gap-3 p-5">
-        <div>
-          <h3 className="font-serif text-xl leading-snug text-navy-900 dark:text-white">
-            {dest.name}
-          </h3>
-          <p className="mt-1 text-sm text-surface-600 dark:text-slate-400">
-            {dest.province}
-            {district ? ` · ${district}` : ''}
-          </p>
-        </div>
+      <div className="flex flex-1 flex-col px-1 pt-4">
+        <p className="text-[13px] text-surface-600 dark:text-slate-400">
+          {dest.province}
+          {district ? `, ${district}` : ''}
+        </p>
+        <h3 className="mt-0.5 text-[19px] font-semibold leading-snug text-navy-900 dark:text-white">{displayName(dest.name)}</h3>
 
-        {/* Metadata grid */}
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-          <div>
-            <dt className="text-[11px] font-semibold uppercase tracking-wide text-surface-500 dark:text-slate-500">
-              Difficulty
-            </dt>
-            <dd className="text-navy-900 dark:text-slate-200">{dest.difficulty || '—'}</dd>
-          </div>
-          <div>
-            <dt className="text-[11px] font-semibold uppercase tracking-wide text-surface-500 dark:text-slate-500">
-              Best season
-            </dt>
-            <dd className="text-navy-900 dark:text-slate-200">
-              {season || 'Season info unavailable'}
-            </dd>
-          </div>
-          <div className="col-span-2">
-            <dt className="text-[11px] font-semibold uppercase tracking-wide text-surface-500 dark:text-slate-500">
-              Access
-            </dt>
-            <dd className="text-navy-900 dark:text-slate-200">
-              {dest.access_type || '—'}
-              {confidence.note && (
-                <span className={`ml-2 text-xs ${confidenceClass}`}>({confidence.note})</span>
-              )}
-            </dd>
-          </div>
+        <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5 rounded-2xl bg-surface-100 px-4 py-3 dark:bg-navy-800/70">
+          <Fact label="Best season" className="col-span-2">{season || 'Not listed'}</Fact>
+          <Fact label="Difficulty">
+            {dest.difficulty ? (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex gap-0.5" aria-hidden="true">
+                  {[1, 2, 3].map((n) => (
+                    <span
+                      key={n}
+                      className={`h-1.5 w-1.5 rounded-full ${n <= dots ? 'bg-navy-900 dark:bg-white' : 'bg-surface-300 dark:bg-navy-700'}`}
+                    />
+                  ))}
+                </span>
+                {dest.difficulty}
+              </span>
+            ) : (
+              'Not listed'
+            )}
+          </Fact>
+          <Fact label="Access">
+            {dest.access_type || 'Not listed'}
+            {confidence.tier === 'medium' && <span className="ml-1.5 font-normal text-surface-500 dark:text-slate-500">(inferred)</span>}
+          </Fact>
         </dl>
 
-        {dest.season_note && (
-          <p className="text-xs italic text-surface-500 dark:text-slate-500">{dest.season_note}</p>
-        )}
-
-        {/* Approximate-location note when coords are not map-safe */}
-        {dest.coord_status && dest.coord_status !== 'verified' && (
-          <p className="text-xs text-surface-500 dark:text-slate-500">
-            Approximate location — not shown on map
+        {(confidence.note && confidence.tier === 'low') || (dest.coord_status && dest.coord_status !== 'verified') ? (
+          <p className={`mt-2 text-[12px] ${confidence.tier === 'low' ? 'text-crimson-600 dark:text-crimson-400' : 'text-surface-500 dark:text-slate-500'}`}>
+            {confidence.note && confidence.tier === 'low' ? `Access ${confidence.note}. ` : ''}
+            {dest.coord_status && dest.coord_status !== 'verified' ? 'Approximate location, not shown on map.' : ''}
           </p>
-        )}
+        ) : null}
 
-        {/* Why this matches */}
-        {why && (
-          <p className="mt-auto border-t border-surface-200 pt-3 text-sm text-surface-700 dark:border-navy-700 dark:text-slate-300">
-            {why}
-          </p>
-        )}
+        {dest.season_note && <p className="mt-2 text-[13px] text-surface-600 dark:text-slate-400">{dest.season_note}</p>}
+
+        {why && <p className="mt-3 text-[14px] leading-snug text-navy-700 dark:text-slate-300">{why}</p>}
       </div>
     </article>
   );

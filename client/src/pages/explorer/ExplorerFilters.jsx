@@ -9,7 +9,7 @@ import { MONTH_NAMES, PROVINCES, DIFFICULTIES, ACCESS_TYPES } from './explorerUt
 function Select({ id, label, value, onChange, children }) {
   return (
     <label htmlFor={id} className="flex flex-col gap-1.5">
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-surface-600 dark:text-slate-400">
+      <span className="text-[13px] font-medium text-surface-600 dark:text-slate-400">
         {label}
       </span>
       <div className="relative">

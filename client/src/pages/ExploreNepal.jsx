@@ -19,142 +19,34 @@ export default function ExploreNepal() {
       />
       <Header />
       
-      {/* Hero Section with Static Background */}
-      <div className="relative min-h-screen flex items-center justify-center overflow-hidden">
-        {/* Static Gradient Background */}
-        <div className="absolute inset-0 w-full h-full">
-          {/* Beautiful gradient background */}
-          <div className="w-full h-full bg-gradient-to-br from-navy-600 via-navy-600 to-blue-700"
-            style={{
-              backgroundImage: `
-                linear-gradient(135deg, rgba(6, 182, 212, 0.8) 0%, rgba(59, 130, 246, 0.8) 50%, rgba(147, 51, 234, 0.8) 100%),
-                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M20 20h60v60H20z' fill='none' stroke='%23ffffff' stroke-width='0.5' opacity='0.1'/%3E%3Cpath d='M30 30l40 20-40 20z' fill='%23ffffff' opacity='0.2'/%3E%3C/svg%3E")
-              `,
-              backgroundSize: 'cover, 100px 100px',
-              backgroundPosition: 'center, center',
-              backgroundRepeat: 'no-repeat, repeat'
-            }}
-          ></div>
-          
-          {/* Overlay for better text readability */}
-          <div className="absolute inset-0 bg-black/40"></div>
-          
-          {/* Gradient Overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/30"></div>
-        </div>
-
-        {/* Hero Content */}
-        <div className="relative z-10 max-w-6xl mx-auto px-4 text-center text-white">
-          <div className="inline-block bg-white/10 backdrop-blur-sm rounded-full px-8 py-3 mb-8 border border-white/20">
-            <span className="text-white font-semibold">Discover Nepal's Three Regions</span>
-          </div>
-
-          <h1 className="text-5xl md:text-7xl lg:text-8xl font-black mb-8 leading-tight">
-            <span className="bg-gradient-to-r from-white via-navy-700 to-navy-700 bg-clip-text text-transparent">
-              Explore
-            </span>
-            <br />
-            <span className="text-white drop-shadow-2xl">Nepal</span>
-          </h1>
-
-          <p className="text-xl md:text-2xl text-white/90 max-w-4xl mx-auto mb-12 leading-relaxed drop-shadow-lg">
-            From the towering peaks of the Himalayas to the lush plains of Terai, 
-            experience Nepal's incredible diversity across three distinct geographical regions.
-          </p>
-
-          <div className="flex flex-col sm:flex-row gap-6 justify-center items-center mb-16">
-            <div className="text-center">
-              <p className="text-lg text-white/90 mb-4">
-                Discover Nepal's incredible diversity across three distinct geographical regions
-              </p>
+      {/* Page header */}
+      <section className="mx-auto max-w-6xl px-4 pt-28 pb-4 sm:pt-32 lg:px-0">
+        <h1 className="text-4xl font-semibold text-navy-900 dark:text-white sm:text-5xl">Nepal, province by province</h1>
+        <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-surface-600 dark:text-slate-400">
+          Seven provinces, three landscapes: Himalaya in the north, green hills in the middle, the Terai plains in the south. Pick a province to see its capital, climate and the places worth the trip.
+        </p>
+        <dl className="mt-10 grid max-w-3xl grid-cols-1 gap-6 sm:grid-cols-3">
+          {[
+            ['Himalaya', 'The high peaks, glaciers and trekking routes along the northern border.'],
+            ['Hills', 'Terraced valleys, old towns and most of the cultural sites, Kathmandu included.'],
+            ['Terai', 'Flat, warm lowlands with national parks, wetlands and the Lumbini pilgrimage.'],
+          ].map(([name, text]) => (
+            <div key={name} className="border-t border-surface-300 pt-4 dark:border-navy-700">
+              <dt className="text-[15px] font-semibold text-navy-900 dark:text-white">{name}</dt>
+              <dd className="mt-1 text-[14px] leading-relaxed text-surface-600 dark:text-slate-400">{text}</dd>
             </div>
-
-            <button 
-              onClick={() => document.getElementById('regions')?.scrollIntoView({ behavior: 'smooth' })}
-              className="group flex items-center gap-4 text-white/80 hover:text-white transition-colors duration-300"
-            >
-              <div className="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center group-hover:scale-110 transition-transform duration-300 border border-white/30">
-                <svg className="w-6 h-6 ml-1" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd" />
-                </svg>
-              </div>
-              <span className="text-lg font-semibold drop-shadow-lg">Discover Regions</span>
-            </button>
-          </div>
-
-          {/* Region Highlights */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-4xl mx-auto">
-            <div className="text-center group">
-              <div className="w-20 h-20 mx-auto mb-4 bg-white/10 backdrop-blur-sm rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform duration-300 border border-white/20">
-                <span className="text-3xl">🏔️</span>
-              </div>
-              <h3 className="text-xl font-bold text-white mb-2 drop-shadow-lg">Himalayan Region</h3>
-              <p className="text-white/80 text-sm drop-shadow">World's highest peaks and alpine adventures</p>
-            </div>
-            
-            <div className="text-center group">
-              <div className="w-20 h-20 mx-auto mb-4 bg-white/10 backdrop-blur-sm rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform duration-300 border border-white/20">
-                <span className="text-3xl">⛰️</span>
-              </div>
-              <h3 className="text-xl font-bold text-white mb-2 drop-shadow-lg">Hilly Region</h3>
-              <p className="text-white/80 text-sm drop-shadow">Rolling hills and cultural heritage sites</p>
-            </div>
-            
-            <div className="text-center group">
-              <div className="w-20 h-20 mx-auto mb-4 bg-white/10 backdrop-blur-sm rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform duration-300 border border-white/20">
-                <span className="text-3xl">🌾</span>
-              </div>
-              <h3 className="text-xl font-bold text-white mb-2 drop-shadow-lg">Terai Region</h3>
-              <p className="text-white/80 text-sm drop-shadow">Fertile plains and wildlife sanctuaries</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Scroll Indicator */}
-        <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 animate-bounce">
-          <div className="w-6 h-10 border-2 border-white/60 rounded-full flex justify-center">
-            <div className="w-1 h-3 bg-white/60 rounded-full mt-2 animate-pulse"></div>
-          </div>
-        </div>
-      </div>
+          ))}
+        </dl>
+      </section>
 
       <div className="py-20 px-4">
         <div className="max-w-6xl mx-auto">
 
           {/* Interactive Nepal Map Section */}
           <div className="mb-20">
-            <div className="text-center mb-16">
-              <div className="inline-flex items-center gap-3 bg-gradient-to-r from-navy-700 to-navy-700 dark:from-navy-700/50 dark:to-navy-700/50 rounded-full px-8 py-4 mb-8 backdrop-blur-sm border border-navy-500 dark:border-navy-500">
-                <div className="w-3 h-3 bg-gradient-to-r from-navy-600 to-navy-700 rounded-full animate-pulse"></div>
-                <span className="text-navy-500 dark:text-amber-300 font-bold text-lg">Explore by Region</span>
-                <div className="w-3 h-3 bg-gradient-to-r from-navy-600 to-navy-600 rounded-full animate-pulse"></div>
-              </div>
-              
-              <h2 className="text-4xl md:text-6xl lg:text-7xl font-black mb-8 leading-tight">
-                <span className="bg-gradient-to-r from-navy-700 via-navy-600 to-blue-600 bg-clip-text text-transparent">
-                  Interactive
-                </span>
-                <br />
-                <span className="text-gray-900 dark:text-white">Nepal Map</span>
-              </h2>
-              
-              <p className="text-xl md:text-2xl text-gray-600 dark:text-gray-300 max-w-4xl mx-auto leading-relaxed mb-8">
-                Discover Nepal's seven provinces through our premium interactive experience. 
-                Click on any region to unlock detailed insights about its unique attractions, 
-                cultural heritage, and natural wonders.
-              </p>
-
-              <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-                <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
-                  <div className="w-2 h-2 bg-navy-600 rounded-full animate-pulse"></div>
-                  <span className="text-sm font-medium">From Himalayas to Terai Plains</span>
-                </div>
-                <div className="hidden sm:block w-1 h-1 bg-gray-400 rounded-full"></div>
-                <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
-                  <div className="w-2 h-2 bg-navy-100 rounded-full animate-pulse"></div>
-                  <span className="text-sm font-medium">7 Provinces • 77 Districts</span>
-                </div>
-              </div>
+            <div className="mb-10">
+              <h2 className="text-2xl font-semibold text-navy-900 dark:text-white sm:text-3xl">The seven provinces</h2>
+              <p className="mt-2 max-w-2xl text-[15px] text-surface-600 dark:text-slate-400">Select a province on the map or in the list for its overview.</p>
             </div>
 
             <div className="max-w-7xl mx-auto">
@@ -175,25 +67,11 @@ export default function ExploreNepal() {
                       }}></div>
                     </div>
 
-                    {/* Header with Premium Styling */}
-                    <div className="relative z-10 text-center mb-8">
-                      <div className="inline-flex items-center gap-3 bg-gradient-to-r from-navy-700 to-navy-700 dark:from-navy-700/30 dark:to-navy-700/30 rounded-2xl px-6 py-3 mb-4 backdrop-blur-sm border border-navy-500 dark:border-navy-500">
-                        <div className="w-2 h-2 bg-gradient-to-r from-navy-600 to-navy-700 rounded-full"></div>
-                        <span className="text-navy-500 dark:text-amber-300 font-bold">Federal Democratic Republic</span>
-                        <div className="w-2 h-2 bg-gradient-to-r from-navy-600 to-navy-600 rounded-full"></div>
-                      </div>
-                      <h3 className="text-2xl md:text-3xl font-black text-gray-900 dark:text-white mb-2">Seven Provinces of Nepal</h3>
-                      <p className="text-gray-600 dark:text-gray-400 font-medium">Click any province to explore detailed information</p>
-                    </div>
                     
 
 
                     {/* Premium Alternative Grid Map */}
                     <div className="mb-8">
-                      <div className="text-center mb-6">
-                        <h4 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Alternative Province Selection</h4>
-                        <p className="text-gray-600 dark:text-gray-400 text-sm">Quick access to all provinces</p>
-                      </div>
                       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                         {Object.entries(nepalProvinces).map(([key, province]) => (
                           <button
@@ -299,7 +177,7 @@ export default function ExploreNepal() {
                               <span className="text-navy-500 dark:text-amber-300 font-bold">Selected Province</span>
                             </div>
                             
-                            <h3 className="text-2xl md:text-3xl font-black text-gray-900 dark:text-white mb-2">
+                            <h3 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white mb-2">
                               {nepalProvinces[selectedProvince].name}
                             </h3>
                             <p className="text-gray-600 dark:text-gray-400 font-medium">
@@ -441,14 +319,14 @@ export default function ExploreNepal() {
                     <div className="text-center mb-16">
                       <div className="inline-flex items-center gap-4 bg-gradient-to-r from-navy-700 to-navy-700 dark:from-navy-700/50 dark:to-navy-700/50 rounded-full px-10 py-5 mb-8 backdrop-blur-sm border-2 border-navy-500 dark:border-navy-500 shadow-2xl">
                         <div className="w-4 h-4 bg-gradient-to-r from-navy-600 to-navy-700 rounded-full animate-pulse"></div>
-                        <span className="text-navy-500 dark:text-amber-300 font-black text-xl">Province Guide</span>
+                        <span className="text-navy-500 dark:text-amber-300 font-semibold text-xl">Province Guide</span>
                         <div className="w-4 h-4 bg-gradient-to-r from-navy-600 to-navy-600 rounded-full animate-pulse" style={{ animationDelay: '1s' }}></div>
                       </div>
                       
-                      <h3 className="text-4xl md:text-6xl lg:text-7xl font-black mb-8 leading-tight">
+                      <h3 className="text-4xl md:text-6xl lg:text-7xl font-semibold mb-8 leading-tight">
                         <span className="text-gray-900 dark:text-white">Complete Guide to</span>
                         <br />
-                        <span className="bg-gradient-to-r from-navy-700 via-navy-600 to-blue-600 bg-clip-text text-transparent">
+                        <span className="text-navy-900 dark:text-white">
                           {nepalProvinces[selectedProvince].name}
                         </span>
                       </h3>
@@ -478,7 +356,7 @@ export default function ExploreNepal() {
                               </svg>
                             </div>
                             <div>
-                              <h4 className="text-2xl font-black text-gray-900 dark:text-white">Province Overview</h4>
+                              <h4 className="text-2xl font-semibold text-gray-900 dark:text-white">Province Overview</h4>
                               <p className="text-navy-600 dark:text-amber-400 font-semibold">Essential Information</p>
                             </div>
                           </div>
@@ -494,7 +372,7 @@ export default function ExploreNepal() {
                                 </div>
                                 <span className="font-bold text-gray-600 dark:text-gray-300">Capital City</span>
                               </div>
-                              <span className="font-black text-xl text-gray-900 dark:text-white">{nepalProvinces[selectedProvince].capital}</span>
+                              <span className="font-semibold text-xl text-gray-900 dark:text-white">{nepalProvinces[selectedProvince].capital}</span>
                             </div>
                             
                             <div className="flex items-center justify-between p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/30 dark:to-indigo-900/30 rounded-2xl border border-blue-200 dark:border-blue-700">
@@ -506,7 +384,7 @@ export default function ExploreNepal() {
                                 </div>
                                 <span className="font-bold text-gray-600 dark:text-gray-300">Total Area</span>
                               </div>
-                              <span className="font-black text-xl text-gray-900 dark:text-white">{nepalProvinces[selectedProvince].area}</span>
+                              <span className="font-semibold text-xl text-gray-900 dark:text-white">{nepalProvinces[selectedProvince].area}</span>
                             </div>
                             
                             <div className="flex items-center justify-between p-4 bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/30 dark:to-pink-900/30 rounded-2xl border border-purple-200 dark:border-purple-700">
@@ -518,7 +396,7 @@ export default function ExploreNepal() {
                                 </div>
                                 <span className="font-bold text-gray-600 dark:text-gray-300">Population</span>
                               </div>
-                              <span className="font-black text-xl text-gray-900 dark:text-white">{nepalProvinces[selectedProvince].population}</span>
+                              <span className="font-semibold text-xl text-gray-900 dark:text-white">{nepalProvinces[selectedProvince].population}</span>
                             </div>
                           </div>
 
@@ -554,7 +432,7 @@ export default function ExploreNepal() {
                               </svg>
                             </div>
                             <div>
-                              <h4 className="text-2xl font-black text-gray-900 dark:text-white">Cultural & Geographic Info</h4>
+                              <h4 className="text-2xl font-semibold text-gray-900 dark:text-white">Cultural & Geographic Info</h4>
                               <p className="text-blue-600 dark:text-blue-400 font-semibold">Heritage & Environment</p>
                             </div>
                           </div>
@@ -645,7 +523,7 @@ export default function ExploreNepal() {
                             </svg>
                           </div>
                           <div>
-                            <h4 className="text-3xl font-black text-gray-900 dark:text-white">About {nepalProvinces[selectedProvince].name}</h4>
+                            <h4 className="text-3xl font-semibold text-gray-900 dark:text-white">About {nepalProvinces[selectedProvince].name}</h4>
                             <p className="text-gray-600 dark:text-gray-400 font-semibold">Province Description</p>
                           </div>
                         </div>
@@ -690,7 +568,7 @@ export default function ExploreNepal() {
                             <div className="w-3 h-3 bg-gradient-to-r from-navy-600 to-navy-600 rounded-full animate-pulse" style={{ animationDelay: '1s' }}></div>
                           </div>
                           
-                          <h4 className="text-3xl md:text-4xl font-black text-gray-900 dark:text-white mb-4">
+                          <h4 className="text-3xl md:text-4xl font-semibold text-gray-900 dark:text-white mb-4">
                             Explore {nepalProvinces[selectedProvince].name}
                           </h4>
                           <p className="text-gray-600 dark:text-gray-400 text-lg">
@@ -710,7 +588,7 @@ export default function ExploreNepal() {
                                 {/* Destination Header */}
                                 <div className="flex items-start justify-between mb-6">
                                   <div className="flex-1">
-                                    <h5 className="text-2xl font-black text-gray-900 dark:text-white mb-2">{destination.name}</h5>
+                                    <h5 className="text-2xl font-semibold text-gray-900 dark:text-white mb-2">{destination.name}</h5>
                                     <div className="flex items-center gap-3 mb-3">
                                       <span className="px-4 py-2 bg-gradient-to-r from-navy-700 to-navy-700 dark:from-navy-700/50 dark:to-navy-700/50 text-navy-500 dark:text-amber-300 rounded-full text-sm font-bold border border-navy-500 dark:border-navy-500">
                                         {destination.type}
@@ -784,7 +662,7 @@ export default function ExploreNepal() {
                     <div className="w-3 h-3 bg-gradient-to-r from-navy-600 to-blue-500 rounded-full animate-pulse" style={{ animationDelay: '0.5s' }}></div>
                     <div className="w-2 h-2 bg-gradient-to-r from-blue-500 to-navy-600 rounded-full animate-pulse" style={{ animationDelay: '1s' }}></div>
                   </div>
-                  <span className="text-navy-500 dark:text-amber-300 font-black text-xl">Nepal's Geography</span>
+                  <span className="text-navy-500 dark:text-amber-300 font-semibold text-xl">Nepal's Geography</span>
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 bg-gradient-to-r from-blue-500 to-navy-600 rounded-full animate-pulse" style={{ animationDelay: '1.5s' }}></div>
                     <div className="w-3 h-3 bg-gradient-to-r from-navy-600 to-blue-500 rounded-full animate-pulse" style={{ animationDelay: '2s' }}></div>
@@ -792,8 +670,8 @@ export default function ExploreNepal() {
                   </div>
                 </div>
                 
-                <h2 className="text-5xl md:text-7xl lg:text-8xl font-black mb-10 leading-tight">
-                  <span className="bg-gradient-to-r from-navy-700 via-navy-600 to-blue-600 bg-clip-text text-transparent">
+                <h2 className="text-5xl md:text-7xl lg:text-8xl font-semibold mb-10 leading-tight">
+                  <span className="text-navy-900 dark:text-white">
                     Three Distinct
                   </span>
                   <br />
@@ -859,7 +737,7 @@ export default function ExploreNepal() {
                     
                     {/* Region Info Badge */}
                     <div className="absolute bottom-6 left-6 bg-white/20 backdrop-blur-md rounded-2xl px-6 py-3 border border-white/30">
-                      <h3 className="text-2xl font-black text-white mb-1">Himalayan Region</h3>
+                      <h3 className="text-2xl font-semibold text-white mb-1">Himalayan Region</h3>
                       <p className="text-white/90 text-sm font-semibold">Above 4,877m elevation</p>
                     </div>
                     
@@ -879,7 +757,7 @@ export default function ExploreNepal() {
                         </svg>
                       </div>
                       <div>
-                        <h4 className="text-2xl font-black text-gray-900 dark:text-white">Mountain Adventures</h4>
+                        <h4 className="text-2xl font-semibold text-gray-900 dark:text-white">Mountain Adventures</h4>
                         <p className="text-blue-600 dark:text-blue-400 font-semibold text-sm">World's Highest Peaks</p>
                       </div>
                     </div>
@@ -910,15 +788,15 @@ export default function ExploreNepal() {
                     <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-2xl p-4 border border-blue-200 dark:border-blue-700">
                       <div className="grid grid-cols-3 gap-4 text-center">
                         <div>
-                          <div className="text-2xl font-black text-blue-600 dark:text-blue-400">14</div>
+                          <div className="text-2xl font-semibold text-blue-600 dark:text-blue-400">14</div>
                           <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">8000m+ Peaks</div>
                         </div>
                         <div>
-                          <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400">-60°C</div>
+                          <div className="text-2xl font-semibold text-indigo-600 dark:text-indigo-400">-60°C</div>
                           <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">Min Temp</div>
                         </div>
                         <div>
-                          <div className="text-2xl font-black text-purple-600 dark:text-purple-400">50+</div>
+                          <div className="text-2xl font-semibold text-purple-600 dark:text-purple-400">50+</div>
                           <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">Glaciers</div>
                         </div>
                       </div>
@@ -963,7 +841,7 @@ export default function ExploreNepal() {
                     
                     {/* Region Info Badge */}
                     <div className="absolute bottom-6 left-6 bg-white/20 backdrop-blur-md rounded-2xl px-6 py-3 border border-white/30">
-                      <h3 className="text-2xl font-black text-white mb-1">Hilly Region</h3>
+                      <h3 className="text-2xl font-semibold text-white mb-1">Hilly Region</h3>
                       <p className="text-white/90 text-sm font-semibold">610m - 4,877m elevation</p>
                     </div>
                     
@@ -983,7 +861,7 @@ export default function ExploreNepal() {
                         </svg>
                       </div>
                       <div>
-                        <h4 className="text-2xl font-black text-gray-900 dark:text-white">Cultural Heritage</h4>
+                        <h4 className="text-2xl font-semibold text-gray-900 dark:text-white">Cultural Heritage</h4>
                         <p className="text-green-600 dark:text-green-400 font-semibold text-sm">Nepal's Cultural Heart</p>
                       </div>
                     </div>
@@ -1014,15 +892,15 @@ export default function ExploreNepal() {
                     <div className="bg-gradient-to-r from-green-50 to-success dark:from-green-900/20 dark:to-success/20 rounded-2xl p-4 border border-green-200 dark:border-green-700">
                       <div className="grid grid-cols-3 gap-4 text-center">
                         <div>
-                          <div className="text-2xl font-black text-green-600 dark:text-green-400">7</div>
+                          <div className="text-2xl font-semibold text-green-600 dark:text-green-400">7</div>
                           <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">UNESCO Sites</div>
                         </div>
                         <div>
-                          <div className="text-2xl font-black text-success dark:text-success">125+</div>
+                          <div className="text-2xl font-semibold text-success dark:text-success">125+</div>
                           <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">Ethnic Groups</div>
                         </div>
                         <div>
-                          <div className="text-2xl font-black text-navy-600 dark:text-amber-400">30°C</div>
+                          <div className="text-2xl font-semibold text-navy-600 dark:text-amber-400">30°C</div>
                           <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">Max Temp</div>
                         </div>
                       </div>
@@ -1067,7 +945,7 @@ export default function ExploreNepal() {
                     
                     {/* Region Info Badge */}
                     <div className="absolute bottom-6 left-6 bg-white/20 backdrop-blur-md rounded-2xl px-6 py-3 border border-white/30">
-                      <h3 className="text-2xl font-black text-white mb-1">Terai Region</h3>
+                      <h3 className="text-2xl font-semibold text-white mb-1">Terai Region</h3>
                       <p className="text-white/90 text-sm font-semibold">60m - 610m elevation</p>
                     </div>
                     
@@ -1087,7 +965,7 @@ export default function ExploreNepal() {
                         </svg>
                       </div>
                       <div>
-                        <h4 className="text-2xl font-black text-gray-900 dark:text-white">Wildlife & Plains</h4>
+                        <h4 className="text-2xl font-semibold text-gray-900 dark:text-white">Wildlife & Plains</h4>
                         <p className="text-amber-600 dark:text-amber-400 font-semibold text-sm">Biodiversity Hotspot</p>
                       </div>
                     </div>
@@ -1118,15 +996,15 @@ export default function ExploreNepal() {
                     <div className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 rounded-2xl p-4 border border-amber-200 dark:border-amber-700">
                       <div className="grid grid-cols-3 gap-4 text-center">
                         <div>
-                          <div className="text-2xl font-black text-amber-600 dark:text-amber-400">12</div>
+                          <div className="text-2xl font-semibold text-amber-600 dark:text-amber-400">12</div>
                           <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">National Parks</div>
                         </div>
                         <div>
-                          <div className="text-2xl font-black text-orange-600 dark:text-orange-400">500+</div>
+                          <div className="text-2xl font-semibold text-orange-600 dark:text-orange-400">500+</div>
                           <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">Bird Species</div>
                         </div>
                         <div>
-                          <div className="text-2xl font-black text-red-600 dark:text-red-400">40°C</div>
+                          <div className="text-2xl font-semibold text-red-600 dark:text-red-400">40°C</div>
                           <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">Max Temp</div>
                         </div>
                       </div>
@@ -1138,7 +1016,7 @@ export default function ExploreNepal() {
               {/* Ultra Premium Comparison Chart */}
               <div className="bg-gradient-to-br from-white via-gray-50 to-white dark:from-navy-800 dark:via-slate-900 dark:to-slate-800 rounded-3xl p-10 shadow-2xl border-2 border-gray-200 dark:border-navy-700 mb-16">
                 <div className="text-center mb-8">
-                  <h3 className="text-3xl font-black text-gray-900 dark:text-white mb-4">Regional Comparison</h3>
+                  <h3 className="text-3xl font-semibold text-gray-900 dark:text-white mb-4">Regional Comparison</h3>
                   <p className="text-gray-600 dark:text-gray-400">Discover the unique characteristics of each region</p>
                 </div>
                 
@@ -1146,10 +1024,10 @@ export default function ExploreNepal() {
                   <table className="w-full">
                     <thead>
                       <tr className="border-b-2 border-gray-200 dark:border-navy-700">
-                        <th className="text-left py-4 px-6 font-black text-gray-900 dark:text-white">Characteristic</th>
-                        <th className="text-center py-4 px-6 font-black text-blue-600 dark:text-blue-400">Himalayan</th>
-                        <th className="text-center py-4 px-6 font-black text-green-600 dark:text-green-400">Hilly</th>
-                        <th className="text-center py-4 px-6 font-black text-amber-600 dark:text-amber-400">Terai</th>
+                        <th className="text-left py-4 px-6 font-semibold text-gray-900 dark:text-white">Characteristic</th>
+                        <th className="text-center py-4 px-6 font-semibold text-blue-600 dark:text-blue-400">Himalayan</th>
+                        <th className="text-center py-4 px-6 font-semibold text-green-600 dark:text-green-400">Hilly</th>
+                        <th className="text-center py-4 px-6 font-semibold text-amber-600 dark:text-amber-400">Terai</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-200 dark:divide-slate-600">
@@ -1206,12 +1084,12 @@ export default function ExploreNepal() {
               <div className="text-center mb-16">
                 <div className="inline-flex items-center gap-4 bg-gradient-to-r from-navy-700 via-navy-600 to-blue-100 dark:from-navy-700/50 dark:via-navy-600/50 dark:to-blue-900/50 rounded-full px-10 py-5 mb-8 backdrop-blur-sm border-2 border-navy-500 dark:border-navy-500 shadow-2xl">
                   <div className="w-4 h-4 bg-gradient-to-r from-navy-600 to-navy-700 rounded-full animate-pulse"></div>
-                  <span className="text-navy-500 dark:text-amber-300 font-black text-xl">Nepal by Numbers</span>
+                  <span className="text-navy-500 dark:text-amber-300 font-semibold text-xl">Nepal by Numbers</span>
                   <div className="w-4 h-4 bg-gradient-to-r from-navy-600 to-blue-500 rounded-full animate-pulse" style={{ animationDelay: '1s' }}></div>
                 </div>
                 
-                <h2 className="text-4xl md:text-6xl lg:text-7xl font-black mb-6 leading-tight">
-                  <span className="bg-gradient-to-r from-navy-700 via-navy-600 to-blue-600 bg-clip-text text-transparent">
+                <h2 className="text-4xl md:text-6xl lg:text-7xl font-semibold mb-6 leading-tight">
+                  <span className="text-navy-900 dark:text-white">
                     Incredible
                   </span>
                   <br />
@@ -1242,7 +1120,7 @@ export default function ExploreNepal() {
                     </div>
                     
                     {/* Animated Counter */}
-                    <div className="text-5xl md:text-6xl font-black text-transparent bg-gradient-to-r from-navy-700 to-navy-700 bg-clip-text mb-3 group-hover:scale-110 transition-transform duration-500">
+                    <div className="text-5xl md:text-6xl font-semibold text-transparent bg-gradient-to-r from-navy-700 to-navy-700 bg-clip-text mb-3 group-hover:scale-110 transition-transform duration-500">
                       8
                     </div>
                     
@@ -1272,7 +1150,7 @@ export default function ExploreNepal() {
                     </div>
                     
                     {/* Animated Counter */}
-                    <div className="text-5xl md:text-6xl font-black text-transparent bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text mb-3 group-hover:scale-110 transition-transform duration-500">
+                    <div className="text-5xl md:text-6xl font-semibold text-transparent bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text mb-3 group-hover:scale-110 transition-transform duration-500">
                       14
                     </div>
                     
@@ -1302,7 +1180,7 @@ export default function ExploreNepal() {
                     </div>
                     
                     {/* Animated Counter */}
-                    <div className="text-5xl md:text-6xl font-black text-transparent bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text mb-3 group-hover:scale-110 transition-transform duration-500">
+                    <div className="text-5xl md:text-6xl font-semibold text-transparent bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text mb-3 group-hover:scale-110 transition-transform duration-500">
                       125+
                     </div>
                     
@@ -1332,7 +1210,7 @@ export default function ExploreNepal() {
                     </div>
                     
                     {/* Animated Counter */}
-                    <div className="text-5xl md:text-6xl font-black text-transparent bg-gradient-to-r from-amber-600 to-orange-600 bg-clip-text mb-3 group-hover:scale-110 transition-transform duration-500">
+                    <div className="text-5xl md:text-6xl font-semibold text-transparent bg-gradient-to-r from-amber-600 to-orange-600 bg-clip-text mb-3 group-hover:scale-110 transition-transform duration-500">
                       12
                     </div>
                     
@@ -1373,7 +1251,7 @@ export default function ExploreNepal() {
                     <div className="w-3 h-3 bg-gradient-to-r from-navy-600 to-blue-500 rounded-full animate-pulse" style={{ animationDelay: '0.5s' }}></div>
                     <div className="w-2 h-2 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full animate-pulse" style={{ animationDelay: '1s' }}></div>
                   </div>
-                  <span className="text-navy-500 dark:text-amber-300 font-black text-2xl">Our Platform</span>
+                  <span className="text-navy-500 dark:text-amber-300 font-semibold text-2xl">Our Platform</span>
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 bg-gradient-to-r from-purple-500 to-navy-600 rounded-full animate-pulse" style={{ animationDelay: '1.5s' }}></div>
                     <div className="w-3 h-3 bg-gradient-to-r from-blue-500 to-navy-700 rounded-full animate-pulse" style={{ animationDelay: '2s' }}></div>
@@ -1381,8 +1259,8 @@ export default function ExploreNepal() {
                   </div>
                 </div>
                 
-                <h2 className="text-5xl md:text-7xl lg:text-8xl font-black mb-10 leading-tight">
-                  <span className="bg-gradient-to-r from-navy-700 via-navy-600 to-blue-600 bg-clip-text text-transparent">
+                <h2 className="text-5xl md:text-7xl lg:text-8xl font-semibold mb-10 leading-tight">
+                  <span className="text-navy-900 dark:text-white">
                     What We
                   </span>
                   <br />
@@ -1426,7 +1304,7 @@ export default function ExploreNepal() {
                       </svg>
                     </div>
                     
-                    <h3 className="text-2xl md:text-3xl font-black text-gray-900 dark:text-white mb-4">Interactive Province Maps</h3>
+                    <h3 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white mb-4">Interactive Province Maps</h3>
                     <p className="text-gray-700 dark:text-gray-300 text-base leading-relaxed mb-6">
                       Explore Nepal's 7 provinces through our premium clickable maps with detailed information about each region, 
                       including districts, demographics, and cultural highlights.
@@ -1462,7 +1340,7 @@ export default function ExploreNepal() {
                       </svg>
                     </div>
                     
-                    <h3 className="text-2xl md:text-3xl font-black text-gray-900 dark:text-white mb-4">Detailed Destination Guides</h3>
+                    <h3 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white mb-4">Detailed Destination Guides</h3>
                     <p className="text-gray-700 dark:text-gray-300 text-base leading-relaxed mb-6">
                       In-depth information about major destinations including elevation, wildlife, vegetation, 
                       cultural significance, best visiting times, and practical details.
@@ -1498,7 +1376,7 @@ export default function ExploreNepal() {
                       </svg>
                     </div>
                     
-                    <h3 className="text-2xl md:text-3xl font-black text-gray-900 dark:text-white mb-4">Cultural Heritage Information</h3>
+                    <h3 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white mb-4">Cultural Heritage Information</h3>
                     <p className="text-gray-700 dark:text-gray-300 text-base leading-relaxed mb-6">
                       Learn about Nepal's diverse ethnic groups, languages, traditions, and cultural significance 
                       of various destinations with authentic local insights.
@@ -1534,7 +1412,7 @@ export default function ExploreNepal() {
                       </svg>
                     </div>
                     
-                    <h3 className="text-2xl md:text-3xl font-black text-gray-900 dark:text-white mb-4">Geographic Exploration</h3>
+                    <h3 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white mb-4">Geographic Exploration</h3>
                     <p className="text-gray-700 dark:text-gray-300 text-base leading-relaxed mb-6">
                       Discover Nepal's three distinct regions - Himalayan, Hilly, and Terai - with detailed 
                       information about elevation ranges, climate, and unique characteristics.
@@ -1570,7 +1448,7 @@ export default function ExploreNepal() {
                       </svg>
                     </div>
                     
-                    <h3 className="text-2xl md:text-3xl font-black text-gray-900 dark:text-white mb-4">Wildlife & Biodiversity</h3>
+                    <h3 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white mb-4">Wildlife & Biodiversity</h3>
                     <p className="text-gray-700 dark:text-gray-300 text-base leading-relaxed mb-6">
                       Comprehensive information about Nepal's incredible biodiversity, from snow leopards 
                       in the Himalayas to tigers in the Terai, with vegetation details.
@@ -1606,7 +1484,7 @@ export default function ExploreNepal() {
                       </svg>
                     </div>
                     
-                    <h3 className="text-2xl md:text-3xl font-black text-gray-900 dark:text-white mb-4">Educational Platform</h3>
+                    <h3 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white mb-4">Educational Platform</h3>
                     <p className="text-gray-700 dark:text-gray-300 text-base leading-relaxed mb-6">
                       Our platform serves as an educational resource with university-level content about 
                       Nepal's geography, history, culture, and natural heritage.
@@ -1662,7 +1540,7 @@ export default function ExploreNepal() {
                       <div className="w-3 h-3 bg-white/60 rounded-full animate-pulse" style={{ animationDelay: '0.5s' }}></div>
                       <div className="w-2 h-2 bg-white/40 rounded-full animate-pulse" style={{ animationDelay: '1s' }}></div>
                     </div>
-                    <span className="text-white font-black text-xl">Complete Information Hub</span>
+                    <span className="text-white font-semibold text-xl">Complete Information Hub</span>
                     <div className="flex items-center gap-2">
                       <div className="w-2 h-2 bg-white/40 rounded-full animate-pulse" style={{ animationDelay: '1.5s' }}></div>
                       <div className="w-3 h-3 bg-white/60 rounded-full animate-pulse" style={{ animationDelay: '2s' }}></div>
@@ -1670,10 +1548,10 @@ export default function ExploreNepal() {
                     </div>
                   </div>
                   
-                  <h2 className="text-4xl md:text-6xl lg:text-7xl font-black mb-8 leading-tight">
+                  <h2 className="text-4xl md:text-6xl lg:text-7xl font-semibold mb-8 leading-tight">
                     <span className="text-white drop-shadow-2xl">Your Complete</span>
                     <br />
-                    <span className="bg-gradient-to-r from-white via-navy-600 to-blue-200 bg-clip-text text-transparent">
+                    <span className="text-white">
                       Nepal Information Hub
                     </span>
                   </h2>
@@ -1720,7 +1598,7 @@ export default function ExploreNepal() {
                         </svg>
                       </div>
                       
-                      <h3 className="text-2xl font-black text-white mb-4 drop-shadow-lg">Interactive Maps</h3>
+                      <h3 className="text-2xl font-semibold text-white mb-4 drop-shadow-lg">Interactive Maps</h3>
                       <p className="text-white/90 text-base leading-relaxed mb-4 drop-shadow">
                         Click and explore all 7 provinces with detailed information, demographics, and cultural highlights
                       </p>
@@ -1748,7 +1626,7 @@ export default function ExploreNepal() {
                         </svg>
                       </div>
                       
-                      <h3 className="text-2xl font-black text-white mb-4 drop-shadow-lg">Educational Content</h3>
+                      <h3 className="text-2xl font-semibold text-white mb-4 drop-shadow-lg">Educational Content</h3>
                       <p className="text-white/90 text-base leading-relaxed mb-4 drop-shadow">
                         University-level information about geography, culture, and history with research-quality depth
                       </p>
@@ -1776,7 +1654,7 @@ export default function ExploreNepal() {
                         </svg>
                       </div>
                       
-                      <h3 className="text-2xl font-black text-white mb-4 drop-shadow-lg">Authentic Insights</h3>
+                      <h3 className="text-2xl font-semibold text-white mb-4 drop-shadow-lg">Authentic Insights</h3>
                       <p className="text-white/90 text-base leading-relaxed mb-4 drop-shadow">
                         Local knowledge and cultural significance of every destination with authentic perspectives
                       </p>

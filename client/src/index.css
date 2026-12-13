@@ -22,7 +22,8 @@
   /* ── Type ── system faces: SF Pro / New York on Apple devices,
      Segoe / Roboto elsewhere. Zero font downloads. */
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-serif: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  /* One family everywhere: legacy font-serif headings render in the system sans. */
+  --font-serif: var(--font-sans);
   --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
 
   /* ── Night → Glacier ("navy"): 950–700 are ink / dark surfaces,
