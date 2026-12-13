@@ -723,7 +723,7 @@ export default function DetailPage() {
               <button 
                 onClick={() => {
                   // Navigate to itinerary planner with current destination
-                  navigate('/guide', { 
+                  navigate('/itinerary', { 
                     state: { 
                       preselectedDestination: {
                         name: data.name,

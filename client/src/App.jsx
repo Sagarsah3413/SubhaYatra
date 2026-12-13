@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, memo, useRef } from "react";
-import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { Header } from "./components/header/Header";
 import "./App.css";
 import { SignedIn, useUser } from "@clerk/clerk-react";
@@ -45,6 +45,14 @@ const FAQ = lazy(() => import("./pages/FAQ"));
 const NewsletterArchive = lazy(() => import("./pages/NewsletterArchive"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+
+// Redirect legacy URLs to their canonical route, keeping router state
+// (e.g. a preselected destination passed to the itinerary planner).
+const LegacyRedirect = ({ to }) => {
+  const location = useLocation();
+  return <Navigate to={to + location.search} replace state={location.state} />;
+};
 
 // Admin Pages
 const Login = lazy(() => import("./pages/admin/Login"));
@@ -320,14 +328,14 @@ const MainApp = memo(() => {
               <div className="mt-8 flex flex-col sm:flex-row gap-3">
                 <button
                   type="button"
-                  onClick={() => navigate('/explore-nepal')}
+                  onClick={() => navigate('/explore')}
                   className="inline-flex items-center justify-center rounded-lg bg-amber-500 px-6 py-3 text-sm font-semibold text-navy-950 transition-colors duration-200 hover:bg-amber-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-navy-950"
                 >
                   Explore Nepal
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate('/guide')}
+                  onClick={() => navigate('/itinerary')}
                   className="inline-flex items-center justify-center rounded-lg border border-white/40 px-6 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-navy-950"
                 >
                   Plan Journey
@@ -448,7 +456,6 @@ const App = memo(() => (
             <Route path="/all-places-detail" element={<AllPlacesDetail />} />
             <Route path="/all-famous-spots" element={<AllSpotsDetails />} />
             <Route path="/all-nature-places" element={<AllNatureDetail />} />
-            <Route path="/map" element={<div>Nepal Map Page</div>} />
             <Route path="/searchresult" element={<SearchResultPage />} />
             <Route path="/chat" element={<ChatPage />} />
             <Route path="/recommendation" element={<RecommendationPage />} />
@@ -456,9 +463,8 @@ const App = memo(() => (
             <Route path="/details" element={<DetailPage />} />
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<Contact />} />
-            <Route path="/guide" element={<Itinerary />} />
             <Route path="/itinerary" element={<Itinerary />} />
-            <Route path="/explore-nepal" element={<ExploreNepal />} />
+            <Route path="/provinces" element={<ExploreNepal />} />
             <Route path="/explore" element={<ExplorerPage />} />
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/help" element={<Help />} />
@@ -477,6 +483,14 @@ const App = memo(() => (
             {/* Admin */}
             <Route path="/admin/login" element={<Login />} />
             <Route path="/admin/dashboard" element={<AdminRoute><Dashboard /></AdminRoute>} />
+
+            {/* Legacy URLs → canonical routes */}
+            <Route path="/guide" element={<LegacyRedirect to="/itinerary" />} />
+            <Route path="/explore-nepal" element={<LegacyRedirect to="/provinces" />} />
+            <Route path="/map" element={<LegacyRedirect to="/explore" />} />
+
+            {/* 404 */}
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
       </Router>
