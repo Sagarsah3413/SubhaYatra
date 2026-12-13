@@ -530,13 +530,13 @@ export default function Footer() {
                   <div className="w-1 h-1 bg-current rounded-full mr-2 opacity-60 group-hover/link:opacity-100"></div>
                   <span className="font-semibold tracking-wide">{t('footer.newsletter')}</span>
                 </Link>
-                <Link to="/guide" className="group/link flex items-center text-sm text-gray-300 hover:text-white transition-all duration-300 hover:translate-x-1">
+                <Link to="/itinerary" className="group/link flex items-center text-sm text-gray-300 hover:text-white transition-all duration-300 hover:translate-x-1">
                   <div className="w-1 h-1 bg-current rounded-full mr-2 opacity-60 group-hover/link:opacity-100"></div>
                   <span className="font-semibold tracking-wide">Itinerary Planner</span>
                 </Link>
-                <Link to="/explore-nepal" className="group/link flex items-center text-sm text-gray-300 hover:text-white transition-all duration-300 hover:translate-x-1">
+                <Link to="/provinces" className="group/link flex items-center text-sm text-gray-300 hover:text-white transition-all duration-300 hover:translate-x-1">
                   <div className="w-1 h-1 bg-current rounded-full mr-2 opacity-60 group-hover/link:opacity-100"></div>
-                  <span className="font-semibold tracking-wide">Explore Nepal</span>
+                  <span className="font-semibold tracking-wide">Province Guide</span>
                 </Link>
                 <a href="https://www.google.com/maps/place/Nepal?hl=en" target="_blank" rel="noopener noreferrer" className="group/link flex items-center text-sm text-gray-300 hover:text-white transition-all duration-300 hover:translate-x-1">
                   <div className="w-1 h-1 bg-current rounded-full mr-2 opacity-60 group-hover/link:opacity-100"></div>
