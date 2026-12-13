@@ -207,6 +207,7 @@ export default function Footer() {
             <div className="flex gap-5">
               <Link to="/privacy-policy" className="hover:text-navy-900 dark:hover:text-white">Privacy</Link>
               <Link to="/terms-of-service" className="hover:text-navy-900 dark:hover:text-white">Terms</Link>
+              <Link to="/photo-credits" className="hover:text-navy-900 dark:hover:text-white">Photo credits</Link>
               <a href="/sitemap.xml" className="hover:text-navy-900 dark:hover:text-white">Site map</a>
             </div>
           </div>
