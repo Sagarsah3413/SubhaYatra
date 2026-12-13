@@ -23,13 +23,12 @@ const getFallbackCurrency = () => {
     CHF: 0.0067
   };
   
-  // Add small random fluctuation (±1%)
+  // Fixed reference rates — never randomised, and flagged isLive: false so
+  // the UI labels them as approximate instead of presenting them as live.
   const rates = {};
   Object.keys(baseRates).forEach(currency => {
-    const fluctuation = (Math.random() - 0.5) * 0.02;
-    const newRate = baseRates[currency] * (1 + fluctuation);
-    rates[currency] = ['INR', 'JPY'].includes(currency) ? 
-      newRate.toFixed(2) : newRate.toFixed(4);
+    rates[currency] = ['INR', 'JPY'].includes(currency)
+      ? baseRates[currency].toFixed(2) : baseRates[currency].toFixed(4);
   });
   
   return {
@@ -40,7 +39,8 @@ const getFallbackCurrency = () => {
       hour: '2-digit', 
       minute: '2-digit' 
     }),
-    source: 'Demo Data'
+    source: 'Approximate',
+    isLive: false
   };
 };
 
@@ -52,25 +52,20 @@ export const fetchCurrencyData = async () => {
       return currencyCache.data;
     }
 
-    // Use fallback for demo
-    if (CURRENCY_API_KEY === 'demo_key') {
-      const fallbackData = getFallbackCurrency();
-      currencyCache = { data: fallbackData, timestamp: now };
-      return fallbackData;
+    // Keyed API only when a key is configured; otherwise go straight to the
+    // free (keyless) endpoint below.
+    let response = null;
+    if (CURRENCY_API_KEY !== 'demo_key') {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      response = await fetch(
+        `${CURRENCY_BASE_URL}/${CURRENCY_API_KEY}/latest/NPR`,
+        { signal: controller.signal }
+      );
+      clearTimeout(timeoutId);
     }
 
-    // Fetch with timeout
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
-
-    let response = await fetch(
-      `${CURRENCY_BASE_URL}/${CURRENCY_API_KEY}/latest/NPR`,
-      { signal: controller.signal }
-    );
-    
-    clearTimeout(timeoutId);
-    
-    if (response.ok) {
+    if (response && response.ok) {
       const data = await response.json();
       if (data.result === 'success') {
         const currencyData = {
@@ -90,7 +85,8 @@ export const fetchCurrencyData = async () => {
             hour: '2-digit', 
             minute: '2-digit' 
           }),
-          source: 'ExchangeRate-API'
+          source: 'ExchangeRate-API',
+          isLive: true
         };
         
         currencyCache = { data: currencyData, timestamp: now };
@@ -119,7 +115,8 @@ export const fetchCurrencyData = async () => {
           hour: '2-digit', 
           minute: '2-digit' 
         }),
-        source: 'Free API'
+        source: 'ExchangeRate-API',
+        isLive: true
       };
       
       currencyCache = { data: currencyData, timestamp: now };

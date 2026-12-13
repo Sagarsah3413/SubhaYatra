@@ -11,14 +11,18 @@ export const useTheme = () => {
 };
 
 export const ThemeProvider = React.memo(({ children }) => {
+  // An explicit choice (saved by toggleTheme) wins; otherwise follow the OS.
   const [theme, setTheme] = useState(() => {
-    // Initialize from localStorage or default to dark
     const savedTheme = localStorage.getItem('theme');
-    return savedTheme || 'dark';
+    if (savedTheme === 'light' || savedTheme === 'dark') return savedTheme;
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   });
 
-  // Memoized toggle function
+  // Memoized toggle function — the only place a preference is persisted.
   const toggleTheme = useCallback(() => {
+    const root = document.documentElement;
+    root.classList.add('theme-transition');
+    window.setTimeout(() => root.classList.remove('theme-transition'), 350);
     setTheme(prevTheme => {
       const newTheme = prevTheme === 'light' ? 'dark' : 'light';
       localStorage.setItem('theme', newTheme);
@@ -29,8 +33,18 @@ export const ThemeProvider = React.memo(({ children }) => {
   // Apply theme to document on change
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
-    localStorage.setItem('theme', theme);
   }, [theme]);
+
+  // Track OS changes until the user has made an explicit choice.
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!mq) return undefined;
+    const onChange = (e) => {
+      if (!localStorage.getItem('theme')) setTheme(e.matches ? 'dark' : 'light');
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   // Memoized context value to prevent unnecessary re-renders
   const contextValue = useMemo(() => ({
