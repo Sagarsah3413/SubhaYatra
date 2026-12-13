@@ -17,6 +17,7 @@ import requests
 
 # Make the `app` package importable when run from client-server/.
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+os.environ.setdefault("JWT_SECRET_KEY", "test-only-secret")
 
 from app.app import create_app  # noqa: E402
 from app import cohere_helper   # noqa: E402

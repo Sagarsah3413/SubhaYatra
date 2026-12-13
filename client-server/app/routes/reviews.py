@@ -6,7 +6,7 @@ from flask import Blueprint, request, jsonify
 from ..database import db
 from ..models import Review, Admin
 from ..cloudinary_helper import upload_multiple
-from ..auth import admin_required
+from ..auth import admin_required, get_verified_clerk_id
 
 reviews_bp = Blueprint('reviews', __name__)
 
@@ -27,7 +27,7 @@ def create_review():
     image_urls = upload_multiple(files, 'review')
 
     # Clerk user info from headers
-    clerk_id  = request.headers.get('X-Clerk-User-Id')
+    clerk_id  = get_verified_clerk_id()
     user_name = request.headers.get('X-Clerk-User-Name')
 
     review = Review(

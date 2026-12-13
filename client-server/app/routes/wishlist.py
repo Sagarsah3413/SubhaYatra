@@ -3,19 +3,18 @@
 from flask import Blueprint, request, jsonify
 from ..database import db
 from ..models import Wishlist, Place
-from ..auth import token_required
+from ..auth import clerk_user_required
 
 wishlist_bp = Blueprint('wishlist', __name__)
 
 
 def _own_or_admin(clerk_id):
-    """Return True if the request user owns the resource or is admin."""
-    u = request.current_user
-    return u['user_id'] == clerk_id or u['role'] == 'admin'
+    """Return True if the verified Clerk user owns the resource."""
+    return request.current_user['user_id'] == clerk_id
 
 
 @wishlist_bp.route('/wishlist/<clerk_id>', methods=['GET'])
-@token_required
+@clerk_user_required
 def get_wishlist(clerk_id):
     if not _own_or_admin(clerk_id):
         return jsonify({'error': 'Access denied'}), 403
@@ -51,7 +50,7 @@ def get_wishlist(clerk_id):
 
 
 @wishlist_bp.route('/wishlist/<clerk_id>/<place_id>', methods=['POST'])
-@token_required
+@clerk_user_required
 def add_to_wishlist(clerk_id, place_id):
     if not _own_or_admin(clerk_id):
         return jsonify({'error': 'Access denied'}), 403
@@ -94,7 +93,7 @@ def add_to_wishlist(clerk_id, place_id):
 
 
 @wishlist_bp.route('/wishlist/<clerk_id>/<place_id>', methods=['DELETE'])
-@token_required
+@clerk_user_required
 def remove_from_wishlist(clerk_id, place_id):
     if not _own_or_admin(clerk_id):
         return jsonify({'error': 'Access denied'}), 403
@@ -114,7 +113,7 @@ def remove_from_wishlist(clerk_id, place_id):
 
 
 @wishlist_bp.route('/wishlist/<clerk_id>/<place_id>/check', methods=['GET'])
-@token_required
+@clerk_user_required
 def check_wishlist(clerk_id, place_id):
     if not _own_or_admin(clerk_id):
         return jsonify({'error': 'Access denied'}), 403

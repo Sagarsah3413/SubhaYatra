@@ -10,7 +10,13 @@ from flask import request, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
 
 # JWT Configuration
-JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'your-super-secret-key-change-this-in-production')
+JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY')
+if not JWT_SECRET_KEY:
+    # Refuse to sign or accept admin tokens with a guessable default secret.
+    raise RuntimeError(
+        'JWT_SECRET_KEY environment variable is required. '
+        'Set it to a long random string (see client-server/.env.example).'
+    )
 JWT_ALGORITHM = 'HS256'
 JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=24)  # Access token expires in 24 hours
 JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=30)  # Refresh token expires in 30 days
@@ -175,32 +181,125 @@ def admin_required(f):
     return decorated
 
 
+# ── Clerk end-user authentication ───────────────────────────────────────────
+#
+# The frontend sends the Clerk session token as `Authorization: Bearer <jwt>`.
+# It is verified here against Clerk's JWKS (RS256). The verified `sub` claim is
+# the Clerk user id; client-supplied `X-Clerk-User-Id` headers are never trusted
+# on their own.
+#
+# Configuration (first match wins):
+#   CLERK_JWKS_URL          full JWKS URL
+#   CLERK_ISSUER            Clerk Frontend API URL, e.g. https://foo.clerk.accounts.dev
+#   CLERK_PUBLISHABLE_KEY   pk_test_/pk_live_ key; the issuer is decoded from it
+#   VITE_CLERK_PUBLISHABLE_KEY  same, if the frontend env file is shared
+#
+# Local development / tests only: CLERK_AUTH_INSECURE_DEV=1 falls back to the
+# unverified `X-Clerk-User-Id` header when no Bearer token is present. Never set
+# it in production.
+
+_jwks_client = None
+_jwks_url_cached = None
+
+
+def _clerk_issuer():
+    issuer = os.environ.get('CLERK_ISSUER')
+    if issuer:
+        return issuer.rstrip('/')
+    pk = (os.environ.get('CLERK_PUBLISHABLE_KEY')
+          or os.environ.get('VITE_CLERK_PUBLISHABLE_KEY'))
+    if pk and pk.count('_') >= 2:
+        import base64
+        encoded = pk.split('_', 2)[2]
+        encoded += '=' * (-len(encoded) % 4)
+        try:
+            host = base64.b64decode(encoded).decode('utf-8').rstrip('$')
+            if host:
+                return f'https://{host}'
+        except (ValueError, UnicodeDecodeError):
+            return None
+    return None
+
+
+def _clerk_jwks_client():
+    """Return a cached PyJWKClient for the configured Clerk instance, or None."""
+    global _jwks_client, _jwks_url_cached
+    url = os.environ.get('CLERK_JWKS_URL')
+    if not url:
+        issuer = _clerk_issuer()
+        if issuer:
+            url = f'{issuer}/.well-known/jwks.json'
+    if not url:
+        return None
+    if _jwks_client is None or _jwks_url_cached != url:
+        _jwks_client = jwt.PyJWKClient(url, cache_keys=True)
+        _jwks_url_cached = url
+    return _jwks_client
+
+
+def verify_clerk_token(token):
+    """Verify a Clerk session JWT. Returns the Clerk user id (`sub`) or None."""
+    client = _clerk_jwks_client()
+    if client is None or not token:
+        return None
+    try:
+        signing_key = client.get_signing_key_from_jwt(token)
+        issuer = _clerk_issuer()
+        payload = jwt.decode(
+            token,
+            signing_key.key,
+            algorithms=['RS256'],
+            issuer=issuer if issuer else None,
+            options={'verify_aud': False, 'verify_iss': bool(issuer)},
+            leeway=10,
+        )
+    except Exception:  # invalid signature, expired, JWKS fetch error, ...
+        return None
+    return payload.get('sub')
+
+
+def _bearer_token():
+    auth_header = request.headers.get('Authorization', '')
+    if auth_header.startswith('Bearer '):
+        return auth_header[7:].strip() or None
+    return None
+
+
+def _insecure_dev_mode():
+    return os.environ.get('CLERK_AUTH_INSECURE_DEV') == '1'
+
+
+def get_verified_clerk_id():
+    """
+    Return the Clerk user id of the caller, verified from the Bearer session
+    token, or None when the caller is anonymous / the token is invalid.
+    """
+    token = _bearer_token()
+    if token:
+        clerk_id = verify_clerk_token(token)
+        if clerk_id:
+            return clerk_id
+    if _insecure_dev_mode():
+        return request.headers.get('X-Clerk-User-Id') or None
+    return None
+
+
 def clerk_user_required(f):
     """
-    Decorator to protect routes used by Clerk-authenticated end users.
+    Decorator for routes used by Clerk-authenticated end users.
 
-    Reads the `X-Clerk-User-Id` request header (the pattern used by
-    users.py / wishlist.py / search.py) and, on success, populates
-    `request.current_user = {'user_id': <clerk_id>, 'role': 'user'}` so that
-    route code reading `request.current_user['user_id']` keeps working.
-    Optionally captures `X-Clerk-User-Name` as `user_name` when present.
-
+    Verifies the Clerk session token (see `get_verified_clerk_id`) and sets
+    `request.current_user = {'user_id': <clerk_id>, 'user_name': ..., 'role': 'user'}`.
     Usage: @clerk_user_required
-
-    SECURITY: this trusts the unverified `X-Clerk-User-Id` header exactly like
-    the rest of the app does today (users.py / wishlist.py / search.py). It is
-    NOT worse than the current posture, but it is NOT real server-side Clerk
-    token verification. Real Clerk JWT verification is a separate hardening task
-    tracked in IMPLEMENTATION_ROADMAP.md and is intentionally out of scope here.
     """
     @wraps(f)
     def decorated(*args, **kwargs):
-        clerk_id = request.headers.get('X-Clerk-User-Id')
+        clerk_id = get_verified_clerk_id()
 
         if not clerk_id:
             return jsonify({
                 'error': 'Authentication required',
-                'message': 'Missing X-Clerk-User-Id header'
+                'message': 'Valid Clerk session token required'
             }), 401
 
         request.current_user = {

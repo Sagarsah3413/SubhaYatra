@@ -7,8 +7,9 @@
  *   - try/catch + console.error, returns parsed JSON
  *   - surfaces backend error messages when present
  *
- * Auth is a plain header (NOT a JWT): `X-Clerk-User-Id` is required on every
- * list/create/update/delete request, with an optional `X-Clerk-User-Name`.
+ * Auth: the Clerk session token is attached as `Authorization: Bearer <jwt>`
+ * by services/authFetch.js and verified by the backend. `X-Clerk-User-Id` is
+ * still sent but is only honoured in local dev (CLERK_AUTH_INSECURE_DEV=1).
  *
  * Endpoints (base `${API_BASE_URL}`):
  *   GET    /api/itineraries          (header required) → array of itineraries

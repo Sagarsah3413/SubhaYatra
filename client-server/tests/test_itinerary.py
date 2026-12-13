@@ -17,6 +17,11 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+os.environ.setdefault("JWT_SECRET_KEY", "test-only-secret")
+# These suites authenticate via the X-Clerk-User-Id header; allow that
+# dev-only fallback here. Real token verification is covered by
+# tests/test_clerk_auth.py.
+os.environ["CLERK_AUTH_INSECURE_DEV"] = "1"
 
 from app.app import create_app              # noqa: E402
 from app.database import db                 # noqa: E402

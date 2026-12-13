@@ -7,6 +7,7 @@ from email.mime.multipart import MIMEMultipart
 from flask import Blueprint, request, jsonify
 from ..database import db
 from ..models import User, Newsletter
+from ..auth import get_verified_clerk_id
 
 users_bp = Blueprint('users', __name__)
 
@@ -19,10 +20,12 @@ def sync_user():
     Returns: { user, message }
     """
     data     = request.get_json() or {}
-    clerk_id = data.get('clerk_id')
+    clerk_id = get_verified_clerk_id()
     email    = data.get('email')
-    if not clerk_id or not email:
-        return jsonify({'error': 'clerk_id and email required'}), 400
+    if not clerk_id:
+        return jsonify({'error': 'Authentication required'}), 401
+    if not email:
+        return jsonify({'error': 'email required'}), 400
 
     ip = request.remote_addr
     ua = request.headers.get('User-Agent', '')
@@ -51,7 +54,7 @@ def logout_user():
     Body: { clerk_id }
     """
     data     = request.get_json() or {}
-    clerk_id = data.get('clerk_id') or request.headers.get('X-Clerk-User-Id')
+    clerk_id = get_verified_clerk_id()
     if not clerk_id:
         return jsonify({'error': 'clerk_id required'}), 400
 
@@ -64,7 +67,7 @@ def logout_user():
 
 @users_bp.route('/users/me', methods=['GET'])
 def get_me():
-    clerk_id = request.headers.get('X-Clerk-User-Id')
+    clerk_id = get_verified_clerk_id()
     if not clerk_id:
         return jsonify({'error': 'Not authenticated'}), 401
     user = User.query.filter_by(clerk_id=clerk_id).first()
@@ -80,7 +83,7 @@ def subscribe():
     if not email or '@' not in email:
         return jsonify({'error': 'Valid email required'}), 400
 
-    clerk_id = request.headers.get('X-Clerk-User-Id')
+    clerk_id = get_verified_clerk_id()
     sub = Newsletter.query.filter_by(email=email).first()
     if sub:
         sub.is_active = True

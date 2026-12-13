@@ -6,6 +6,7 @@ from flask import Blueprint, request, jsonify
 from sqlalchemy import case, func
 from ..database import db
 from ..models import Place, Hotel, Restaurant
+from ..auth import get_verified_clerk_id
 
 search_bp = Blueprint('search', __name__)
 
@@ -89,7 +90,7 @@ def _search_restaurants(query, limit=10):
 def search():
     query    = request.args.get('q', '').strip()
     category = request.args.get('category', 'all')
-    clerk_id = request.headers.get('X-Clerk-User-Id')
+    clerk_id = get_verified_clerk_id()
     user_name = request.headers.get('X-Clerk-User-Name', '')
 
     if not query:
@@ -130,7 +131,7 @@ def search():
 
 @search_bp.route('/search/history', methods=['GET'])
 def get_search_history():
-    clerk_id = request.headers.get('X-Clerk-User-Id')
+    clerk_id = get_verified_clerk_id()
     if not clerk_id:
         return jsonify({'error': 'Login required'}), 401
     from sqlalchemy import text
@@ -146,7 +147,7 @@ def get_search_history():
 
 @search_bp.route('/search/history/<int:entry_id>', methods=['DELETE'])
 def delete_search_entry(entry_id):
-    clerk_id = request.headers.get('X-Clerk-User-Id')
+    clerk_id = get_verified_clerk_id()
     if not clerk_id:
         return jsonify({'error': 'Login required'}), 401
     from sqlalchemy import text
