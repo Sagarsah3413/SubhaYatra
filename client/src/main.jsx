@@ -5,6 +5,10 @@ import "./clerk-overrides.css"; // Clerk dropdown fix
 import App from "./App.jsx";
 import { ClerkProvider } from "@clerk/clerk-react";
 import "./i18n/index.js"; // Initialize i18n
+import { installAuthFetch } from "./services/authFetch";
+
+// Send the Clerk session token with every backend request.
+installAuthFetch();
 
 // Optimized theme initialization - apply immediately to prevent flash
 const initializeTheme = () => {

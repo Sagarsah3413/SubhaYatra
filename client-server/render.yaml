@@ -21,6 +21,9 @@ services:
       #   EMAIL_USER / EMAIL_PASSWORD or SENDER_EMAIL / SENDER_PASSWORD (optional)
       - key: JWT_SECRET_KEY
         sync: false
+      # Clerk publishable key (pk_live_/pk_test_) — used to verify user session tokens.
+      - key: CLERK_PUBLISHABLE_KEY
+        sync: false
       - key: COHERE_API_KEY
         sync: false
       - key: CLOUDINARY_CLOUD_NAME

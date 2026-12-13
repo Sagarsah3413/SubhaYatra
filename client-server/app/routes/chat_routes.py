@@ -3,15 +3,15 @@ from ..database import db
 from ..models import Chat, Message, SearchHistory
 from ..ai import get_ai_reply
 from .. import cohere_helper
+from ..auth import get_verified_clerk_id
 from datetime import datetime
 import re
 import requests
 
-# Helper: get clerk_id from request (header or body)
+# Helper: the caller's Clerk id, verified from the session token.
+# `data` is accepted for call-site compatibility but body ids are not trusted.
 def _clerk_id(data=None):
-    return (request.headers.get('X-Clerk-User-Id') or
-            (data or {}).get('user_id') or
-            (data or {}).get('clerk_id'))
+    return get_verified_clerk_id()
 
 
 chat_bp = Blueprint("chat", __name__)

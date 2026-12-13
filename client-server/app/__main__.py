@@ -3,6 +3,8 @@ Main entry point for running the Tourism Recommendation System backend as a modu
 Usage: python -m app
 """
 
+import os
+
 from .app import create_app
 
 def main():
@@ -14,7 +16,11 @@ def main():
     print("📊 Database: SQLite (tourism.db)")
     print("=" * 50)
     
-    app.run(debug=True, host="0.0.0.0", port=8000)
+    # Debug mode exposes the Werkzeug interactive debugger, which allows code
+    # execution. Enable it only locally via FLASK_DEBUG=1.
+    debug = os.environ.get("FLASK_DEBUG") == "1"
+    host = os.environ.get("HOST", "127.0.0.1")
+    app.run(debug=debug, host=host, port=int(os.environ.get("PORT", 8000)))
 
 if __name__ == "__main__":
     main()

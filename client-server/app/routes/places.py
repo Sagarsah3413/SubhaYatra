@@ -7,7 +7,7 @@ from flask import Blueprint, request, jsonify
 from ..database import db
 from ..models import Place, Hotel, Restaurant, Event
 from ..cloudinary_helper import upload_multiple
-from ..auth import admin_required
+from ..auth import admin_required, get_verified_clerk_id
 from .. import facets
 
 places_bp = Blueprint('places', __name__)
@@ -84,7 +84,7 @@ def get_place(place_id):
     # Track view — resolve user_name from local users table
     try:
         from ..models import PlaceView, User as UserModel
-        clerk_id  = request.headers.get('X-Clerk-User-Id')
+        clerk_id  = get_verified_clerk_id()
         user_name = None
         if clerk_id:
             u = UserModel.query.filter_by(clerk_id=clerk_id).first()
@@ -225,7 +225,7 @@ def get_details_by_name(item_type, item_name):
         data['restaurants'] = [r.to_dict() for r in obj.restaurants[:6]]
         # track view
         try:
-            clerk_id  = request.headers.get('X-Clerk-User-Id')
+            clerk_id  = get_verified_clerk_id()
             user_name = None
             if clerk_id:
                 from ..models import PlaceView, User as UserModel
@@ -284,7 +284,7 @@ def submit_place():
     Images uploaded to Cloudinary automatically.
     Clerk user info read from custom headers set by frontend.
     """
-    clerk_id   = request.headers.get('X-Clerk-User-Id')
+    clerk_id   = get_verified_clerk_id()
     user_name  = request.headers.get('X-Clerk-User-Name')
     sub_type   = request.form.get('submission_type', 'place')
     name       = request.form.get('name')
@@ -337,16 +337,15 @@ def submit_place():
 
 def _moderate(model, record_id, new_status, admin_action):
     """Generic approve/reject helper."""
-    from ..models import AdminLog
+    from ..models import Admin
     record = model.query.get_or_404(record_id)
     record.status = new_status
 
-    admin_id   = request.current_user.get('user_id')
-    admin_name = request.current_user.get('username', '')
-    log = AdminLog(admin_id=admin_id, admin_name=admin_name,
-                   action=admin_action, target_type=model.__tablename__,
-                   target_id=record_id)
-    db.session.add(log)
+    # Audit trail lives on the Admin row (same as routes/admin.py `_log`).
+    admin = Admin.query.get(request.current_user.get('user_id'))
+    if admin:
+        admin.log_action(admin_action, target_type=model.__tablename__,
+                         target_id=record_id)
     db.session.commit()
     return jsonify({'success': True, 'status': new_status})
 

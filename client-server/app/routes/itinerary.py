@@ -12,7 +12,7 @@ from datetime import datetime
 from flask import Blueprint, request, jsonify
 from ..database import db
 from ..models import Itinerary, ItineraryItem
-from ..auth import clerk_user_required
+from ..auth import clerk_user_required, get_verified_clerk_id
 
 itinerary_bp = Blueprint('itinerary', __name__)
 
@@ -160,7 +160,7 @@ def get_itinerary(iid):
     """
     itin = Itinerary.query.get_or_404(iid)
     if not itin.is_public:
-        clerk_id = request.headers.get('X-Clerk-User-Id')
+        clerk_id = get_verified_clerk_id()
         if not clerk_id or clerk_id != itin.clerk_id:
             return jsonify({'error': 'Access denied'}), 403
     return jsonify(itin.to_dict())
