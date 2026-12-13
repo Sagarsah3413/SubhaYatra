@@ -4,6 +4,7 @@ import { useUser } from '@clerk/clerk-react';
 import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
 import { Header } from '../components/header/Header';
+import Seo from '../components/Seo';
 import Footer from '../components/footer/Footer';
 import itineraryService from '../services/itineraryService';
 import { API_URL } from '../config/api';
@@ -1007,6 +1008,10 @@ Plan your own trip at: http://localhost:5173/itinerary`;
 
   return (
     <div className={`min-h-screen ${theme === 'dark' ? 'bg-navy-900 text-white' : 'bg-surface-50 text-gray-900'}`}>
+      <Seo
+        title="Nepal itinerary planner"
+        description="Build a day-by-day Nepal itinerary, save it to your account and adjust it as your plans change."
+      />
       <Header />
       
       {/* Professional Hero Section with Animations */}

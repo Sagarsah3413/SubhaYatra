@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { track } from '../../services/analytics';
+import Seo from '../../components/Seo';
 import { Header } from '../../components/header/Header';
 import Footer from '../../components/footer/Footer';
 import explorerService from '../../services/explorerService';
@@ -125,6 +126,10 @@ export default function ExplorerPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-surface-50 text-navy-900 dark:bg-navy-950 dark:text-white">
+      <Seo
+        title="Explore Nepal destinations by month"
+        description="Filter 1,000+ Nepal destinations by travel month, trek difficulty, province and access. Each match explains its season and how to get there."
+      />
       <Header />
 
       <main className="flex-1 pt-16">

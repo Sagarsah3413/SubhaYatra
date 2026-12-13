@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Header } from "../components/header/Header";
 import Footer from "../components/footer/Footer";
+import Seo from "../components/Seo";
 
 /**
  * 404 page — shown for any unknown route so users never land on a blank screen.
@@ -9,8 +10,7 @@ import Footer from "../components/footer/Footer";
 export default function NotFound() {
   return (
     <div className="min-h-screen flex flex-col bg-surface-50 text-navy-900 dark:bg-navy-950 dark:text-white">
-      <title>Page not found · SubhaYatra</title>
-      <meta name="robots" content="noindex" />
+      <Seo title="Page not found" noindex />
       <Header />
       <main className="flex-1 flex items-center justify-center px-6 py-24">
         <div className="max-w-lg text-center">
