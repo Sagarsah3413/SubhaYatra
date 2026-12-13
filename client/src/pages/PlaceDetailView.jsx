@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext";
 import { Header } from "../components/header/Header";
+import Seo from "../components/Seo";
 import Footer from "../components/footer/Footer";
 import imageService from "../services/imageService";
 import { API_URL } from "../config/api";
@@ -528,6 +529,10 @@ export default function PlaceDetailView() {
     <div className={`min-h-screen flex flex-col ${
       theme === 'dark' ? 'bg-navy-900' : 'bg-surface-50'
     }`}>
+      <Seo
+        title={place.location ? `${place.name}, ${place.location}` : place.name}
+        description={place.description}
+      />
       <Header />
 
       <div className="flex-1 max-w-7xl mx-auto px-4 pt-24 pb-8 w-full">

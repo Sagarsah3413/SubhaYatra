@@ -10,6 +10,7 @@ import { ToastProvider } from "./contexts/ToastContext";
 import { useTranslation } from 'react-i18next';
 import ScrollToTop from "./components/ScrollToTop";
 import TripStarter from "./components/TripStarter";
+import Seo from "./components/Seo";
 import { useUserSync } from "./hooks/useUserSync";
 
 // Lazy load components for better performance
@@ -292,6 +293,7 @@ const MainApp = memo(() => {
         theme={theme} 
       />
 
+      <Seo description="Plan a Nepal trip around the month you travel: destinations in season, trek difficulty, access and permits, then a day-by-day itinerary." />
       <HeaderWithNav />
       
       {/* Welcome Back — full-bleed editorial Himalayan hero */}

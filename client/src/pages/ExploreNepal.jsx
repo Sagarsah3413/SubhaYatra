@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../contexts/ThemeContext';
 import { Header } from '../components/header/Header';
+import Seo from '../components/Seo';
 import Footer from '../components/footer/Footer';
 
 export default function ExploreNepal() {
@@ -311,6 +312,10 @@ export default function ExploreNepal() {
 
   return (
     <div className={theme === 'dark' ? 'bg-navy-900 text-white min-h-screen' : 'bg-surface-50 text-gray-900 min-h-screen'}>
+      <Seo
+        title="Nepal province guide"
+        description="Nepal's seven provinces: climate, culture, languages and major destinations in each, from the Terai plains to Everest."
+      />
       <Header />
       
       {/* Hero Section with Static Background */}
