@@ -20,6 +20,7 @@
  */
 
 import { API_URL } from '../config/api';
+import { track } from './analytics';
 
 const API_BASE_URL = API_URL;
 
@@ -84,7 +85,13 @@ class ItineraryService {
         headers: this.buildHeaders(clerkId, userName),
         body: JSON.stringify(payload),
       });
-      return await this.parse(response);
+      const created = await this.parse(response);
+      const items = Array.isArray(created?.items) ? created.items : [];
+      track('itinerary_saved', {
+        days: new Set(items.map((it) => it.day_number)).size,
+        stops: items.length,
+      });
+      return created;
     } catch (error) {
       console.error('Error creating itinerary:', error);
       throw error;

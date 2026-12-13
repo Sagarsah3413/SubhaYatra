@@ -6,9 +6,12 @@ import App from "./App.jsx";
 import { ClerkProvider } from "@clerk/clerk-react";
 import "./i18n/index.js"; // Initialize i18n
 import { installAuthFetch } from "./services/authFetch";
+import { initAnalytics } from "./services/analytics";
 
 // Send the Clerk session token with every backend request.
 installAuthFetch();
+// Load analytics only when VITE_PLAUSIBLE_DOMAIN is configured.
+initAnalytics();
 
 // Optimized theme initialization - apply immediately to prevent flash
 const initializeTheme = () => {

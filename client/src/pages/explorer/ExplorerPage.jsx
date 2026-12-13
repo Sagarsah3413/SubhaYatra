@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { track } from '../../services/analytics';
 import { Header } from '../../components/header/Header';
 import Footer from '../../components/footer/Footer';
 import explorerService from '../../services/explorerService';
@@ -9,6 +11,17 @@ import ExplorerMap from './ExplorerMap';
 const PAGE_LIMIT = 24;
 
 const EMPTY_FILTERS = { month: '', difficulty: '', province: '', access: '' };
+const FILTER_KEYS = Object.keys(EMPTY_FILTERS);
+
+// Filters live in the URL (?month=10&province=Gandaki) so a filtered view can
+// be linked to from the homepage planner, bookmarked, or shared.
+function filtersFromParams(params) {
+  const out = { ...EMPTY_FILTERS };
+  FILTER_KEYS.forEach((k) => {
+    out[k] = params.get(k) || '';
+  });
+  return out;
+}
 
 function SkeletonCard() {
   return (
@@ -25,7 +38,8 @@ function SkeletonCard() {
 }
 
 export default function ExplorerPage() {
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [filters, setFilters] = useState(() => filtersFromParams(searchParams));
   const [page, setPage] = useState(1);
 
   const [options, setOptions] = useState(null);
@@ -84,8 +98,18 @@ export default function ExplorerPage() {
     fetchDestinations();
   }, [fetchDestinations]);
 
+  // Mirror active filters into the URL without adding history entries.
+  useEffect(() => {
+    const next = new URLSearchParams();
+    FILTER_KEYS.forEach((k) => {
+      if (filters[k]) next.set(k, filters[k]);
+    });
+    setSearchParams(next, { replace: true });
+  }, [filters, setSearchParams]);
+
   // Changing any filter resets pagination to page 1.
   const handleFilterChange = (key, value) => {
+    track('explore_filter_change', { filter: key, value: String(value || 'any') });
     setFilters((prev) => ({ ...prev, [key]: value }));
     setPage(1);
   };
