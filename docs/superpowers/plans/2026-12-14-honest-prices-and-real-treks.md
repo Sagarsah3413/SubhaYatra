@@ -226,6 +226,7 @@
     - Transport comes from `fare` or `fallback_fare`.
     - Guide and porter apply on trek days when required or requested.
     - Permits come from the trek's permits plus `rules.permits_for` for the other places.
+  - Monsoon: in months 6–9, each leg with `monsoon_risk` adds a warning naming the road.
   - `includes`: lodging, meals, local transport, listed transfers, permits, and the guide or porter when included. `excludes`: international flights, travel insurance, tips, trekking gear, visa fee.
 - [ ] **Step 4: Run.** `tests.test_planner tests.test_trip_pack tests.test_conditions_check`. Expected: OK.
 - [ ] **Step 5: Commit.** `feat(planner): real trek stages and range costs`.
