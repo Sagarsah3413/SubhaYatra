@@ -1,6 +1,13 @@
 ﻿# Database
 client-server/tourism.db
 
+# Dataset images (large local files, not for git)
+client-server/datasets/destination_images/
+client-server/datasets/hotel_images/
+client-server/datasets/restaurant_images/
+client-server/datasets/project_imgfold/
+client-server/datasets/uploads/
+
 # Python cache
 __pycache__/
 *.pyc
