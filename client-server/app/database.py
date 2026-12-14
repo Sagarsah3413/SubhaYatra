@@ -3,9 +3,38 @@ Database configuration — single Flask-SQLAlchemy instance.
 All models use db.Model; no dual-ORM setup.
 """
 
+import os
+
 from flask_sqlalchemy import SQLAlchemy
 
 db = SQLAlchemy()
+
+SQLITE_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "tourism.db"))
+
+
+def database_uri(env=None):
+    """SQLAlchemy URI: DATABASE_URL (Postgres, e.g. Neon) when set, else local SQLite.
+
+    Neon and Render hand out `postgres://` or `postgresql://` URLs; both are
+    pointed at the psycopg 3 driver. Query parameters such as sslmode=require
+    are kept.
+    """
+    env = os.environ if env is None else env
+    url = (env.get("DATABASE_URL") or "").strip()
+    if not url:
+        return f"sqlite:///{SQLITE_PATH}"
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
+def engine_options(uri):
+    """Pool settings for Postgres. Neon suspends idle computes and drops their
+    connections, so stale ones are checked before use and recycled early."""
+    if uri.startswith("sqlite"):
+        return {}
+    return {"pool_pre_ping": True, "pool_recycle": 280, "pool_size": 5, "max_overflow": 5}
 
 
 def init_db(app):
