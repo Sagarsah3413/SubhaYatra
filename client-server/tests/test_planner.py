@@ -12,7 +12,7 @@ import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.planner import data, engine, routing, rules  # noqa: E402
+from app.planner import data, engine, reference, routing, rules  # noqa: E402
 
 # Dataset ids (destination_id == Place.id).
 EVEREST = 1
@@ -40,16 +40,19 @@ class RoutingTests(unittest.TestCase):
     def test_leg_ktm_pokhara_uses_curated_table(self):
         leg = routing.leg(data.HUBS["kathmandu"], data.get_place(POKHARA))
         self.assertEqual(leg["mode"], "tourist bus")
-        self.assertEqual(leg["hours"], 7)
+        self.assertEqual(leg["hours_range"], (7, 9))
+        self.assertEqual(leg["hours"], 8)
         self.assertEqual(leg["alt_mode"], "flight")
         self.assertEqual(leg["alt_hours"], 0.5)
+        self.assertEqual(leg["route_key"], frozenset({"kathmandu", "pokhara"}))
+        self.assertTrue(leg["monsoon_risk"])
 
     def test_leg_fallback_haversine(self):
         a = {"name": "A", "lat": 27.0, "lon": 85.0, "access_type": "Road"}
         b = {"name": "B", "lat": 27.0, "lon": 85.5, "access_type": "Road"}
         leg = routing.leg(a, b)
         km = routing.haversine_km(27.0, 85.0, 27.0, 85.5)
-        expected = max(0.5, round(km * 1.5 / 30 * 2) / 2)
+        expected = max(0.5, round(km * 1.5 / 40 * 2) / 2)  # Terai latitude: 40 km/h
         self.assertEqual(leg["hours"], expected)
         self.assertGreater(leg["km"], km)  # road km > straight line
 
@@ -72,6 +75,54 @@ class RoutingTests(unittest.TestCase):
         leg = routing.leg(a, data.HUBS["kathmandu"])
         self.assertEqual(leg["hours"], 6)
         self.assertTrue(leg["note"])
+
+    def test_segment_uses_reference_road(self):
+        seg = routing.segment("kathmandu", "syabrubesi")
+        self.assertEqual(seg["hours_range"], reference.ROAD[frozenset({"kathmandu", "syabrubesi"})]["hours"])
+        self.assertEqual(seg["route_key"], frozenset({"kathmandu", "syabrubesi"}))
+        self.assertEqual(seg["to"], "Syabrubesi")
+
+    def test_lukla_peak_month_goes_via_manthali(self):
+        seg = routing.segment("kathmandu", "lukla", month=10)
+        self.assertEqual(len(seg["legs"]), 2)
+        self.assertEqual(seg["legs"][0]["route_key"], frozenset({"kathmandu", "manthali"}))
+        self.assertIn("flight", seg["legs"][1]["mode"])
+        self.assertIn("Manthali", seg["note"])
+        self.assertEqual(seg["hours"], sum(l["hours"] for l in seg["legs"]))
+
+    def test_lukla_return_in_peak_month_also_via_manthali(self):
+        seg = routing.segment("lukla", "kathmandu", month=4)
+        self.assertEqual(len(seg["legs"]), 2)
+        self.assertIn("flight", seg["legs"][0]["mode"])
+
+    def test_lukla_off_month_flies_from_kathmandu(self):
+        seg = routing.segment("kathmandu", "lukla", month=1)
+        self.assertEqual(len(seg["legs"]), 1)
+        self.assertEqual(seg["route_key"], frozenset({"kathmandu", "lukla"}))
+        self.assertIn("flight", seg["mode"])
+
+    def test_lukla_without_month_assumes_manthali(self):
+        seg = routing.segment("kathmandu", "lukla")
+        self.assertEqual(len(seg["legs"]), 2)
+        self.assertIn("Kathmandu", seg["note"])
+        self.assertIn("Manthali", seg["note"])
+
+    def test_fallback_speed_is_slower_in_hills(self):
+        hill_a = {"name": "H1", "lat": 28.4, "lon": 83.0, "district": "myagdi", "access_type": "Road"}
+        hill_b = {"name": "H2", "lat": 28.4, "lon": 84.0, "district": "lamjung", "access_type": "Road"}
+        ter_a = {"name": "T1", "lat": 26.7, "lon": 86.0, "district": "siraha", "access_type": "Road"}
+        ter_b = {"name": "T2", "lat": 26.7, "lon": 87.0, "district": "sunsari", "access_type": "Road"}
+        self.assertGreater(routing.leg(hill_a, hill_b)["hours"], routing.leg(ter_a, ter_b)["hours"])
+
+    def test_leg_to_trailhead_uses_reference(self):
+        syabru = {"name": "Syabrubesi village", "lat": 28.162, "lon": 85.346, "district": "rasuwa", "access_type": "Road"}
+        leg = routing.leg(data.HUBS["kathmandu"], syabru)
+        self.assertEqual(leg["route_key"], frozenset({"kathmandu", "syabrubesi"}))
+
+    def test_existing_leg_keys_kept(self):
+        leg = routing.leg(data.HUBS["kathmandu"], data.get_place(POKHARA))
+        for k in ("from", "to", "mode", "hours", "km", "note", "alt_mode", "alt_hours"):
+            self.assertIn(k, leg)
 
     def test_order_route_no_backtrack(self):
         stops = [data.get_place(i) for i in (LUMBINI, POKHARA, CHITWAN)]
