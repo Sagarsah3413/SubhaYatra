@@ -53,3 +53,6 @@ client-server/datasets/derived/NORMALIZATION_REPORT.md
 
 # Local agent task notes
 .agents/
+
+# ML scratch output (regenerate with python -m ml.collect_sentences)
+client-server/ml/candidates.csv
