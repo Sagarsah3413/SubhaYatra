@@ -23,7 +23,7 @@ ADMINS = [
     },
     {
         "username": "sagar",
-        "email": "sahs82341@gmail.com",
+        "email": "talktodoc3@gmail.com",
         "password": "Admin@123$%"
     }
 ]

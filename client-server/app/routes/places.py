@@ -265,6 +265,16 @@ def explore_highlights():
         return jsonify({'error': str(e) if 'must' in str(e) else 'month must be an integer 1-12'}), 400
 
 
+@places_bp.route('/places/explore/provinces', methods=['GET'])
+def explore_provinces():
+    """Province guide: per-province place counts, month coverage, access mix and top places."""
+    try:
+        top = int(request.args.get('top', 4))
+        return jsonify(facets.province_overview(top))
+    except ValueError as e:
+        return jsonify({'error': str(e) if 'must' in str(e) else 'top must be an integer 1-12'}), 400
+
+
 @places_bp.route('/places/photo-credits', methods=['GET'])
 def photo_credits():
     """Author, licence and source for every mapped Wikimedia Commons photo."""
