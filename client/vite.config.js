@@ -20,6 +20,10 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          // Rollup's CommonJS interop helper must live with React. Left to chance it
+          // landed in vendor-clerk, which itself imports React: a chunk cycle that
+          // left React's exports undefined and the production build blank.
+          if (id.includes('commonjsHelpers')) return 'vendor-react'
           if (!id.includes('node_modules')) return undefined
           const pkg = id.split('node_modules/').pop()
           for (const [chunk, prefixes] of Object.entries(VENDOR_CHUNKS)) {
