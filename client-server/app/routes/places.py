@@ -132,12 +132,22 @@ def similar_places(place_id):
                     'similar_places': picked, 'count': len(picked)})
 
 
+def _typical_prices(place):
+    """Typical room and meal ranges for the area (dated, sourced). Shown in
+    place of the dataset's per-venue price strings, which are placeholders."""
+    from ..planner import data as planner_data, pricing
+    info = planner_data.get_place(place.id) or {
+        'name': place.name, 'district': (place.location or '').lower(), 'category': place.type}
+    return pricing.typical_prices(info)
+
+
 @places_bp.route('/places/<int:place_id>', methods=['GET'])
 def get_place(place_id):
     place = Place.query.get_or_404(place_id)
     data  = place.to_dict()
     data['hotels']      = [h.to_dict() for h in place.hotels]
     data['restaurants'] = [r.to_dict() for r in place.restaurants]
+    data['typical_prices'] = _typical_prices(place)
     data['events']      = [{'id': e.id, 'name': e.name, 'venue': e.venue,
                              'month_season': e.month_season, 'event_type': e.event_type,
                              'description': e.description} for e in place.events]
