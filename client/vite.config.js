@@ -14,6 +14,8 @@ const VENDOR_CHUNKS = {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Allow Cloudflare quick-tunnel hostnames so the dev server can be shared.
+  server: { allowedHosts: ['.trycloudflare.com'] },
   build: {
     rollupOptions: {
       output: {
