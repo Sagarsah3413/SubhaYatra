@@ -13,6 +13,7 @@ from flask import Blueprint, request, jsonify
 from ..database import db
 from ..models import Itinerary, ItineraryItem
 from ..auth import clerk_user_required, get_verified_clerk_id
+from ..planner import engine as planner
 
 itinerary_bp = Blueprint('itinerary', __name__)
 
@@ -96,6 +97,20 @@ def _build_items(itinerary_id, items_data):
 
 
 # ── Routes ─────────────────────────────────────────────────────────────────
+
+@itinerary_bp.route('/itineraries/plan', methods=['POST'])
+def plan_itinerary():
+    """POST /api/itineraries/plan — build a Nepal-aware day-by-day plan.
+
+    Public: planning reads only the bundled destination dataset, never user
+    data, and writes nothing. Bad input → 400 {'error': ...}.
+    """
+    body = request.get_json(silent=True) or {}
+    try:
+        return jsonify(planner.build_plan(body))
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+
 
 @itinerary_bp.route('/itineraries', methods=['GET'])
 @clerk_user_required

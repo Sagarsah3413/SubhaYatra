@@ -12,7 +12,7 @@ import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.planner import data, routing, rules  # noqa: E402
+from app.planner import data, engine, routing, rules  # noqa: E402
 
 # Dataset ids (destination_id == Place.id).
 EVEREST = 1
@@ -110,10 +110,84 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(totals, sorted(totals))
         self.assertGreater(totals[0], 0)
 
+    def test_pokhara_is_city_not_mountain(self):
+        self.assertEqual(rules.zone(data.get_place(POKHARA)), "city")
+
     def test_flight_costs_more_for_foreigners(self):
         flight = {"mode": "flight", "hours": 0.5}
         self.assertGreater(rules.leg_cost(flight, "mid", "foreign"),
                            rules.leg_cost(flight, "mid", "nepali"))
+
+
+class EngineTests(unittest.TestCase):
+    def _plan(self, **kw):
+        req = {"place_ids": [], "days": 7, "month": 10, "start": "kathmandu",
+               "pace": "balanced", "tier": "mid", "group": "foreign", "travellers": 2}
+        req.update(kw)
+        return engine.build_plan(req)
+
+    def test_plan_ktm_pokhara_chitwan_7_days(self):
+        plan = self._plan(place_ids=[POKHARA, CHITWAN])
+        self.assertEqual(len(plan["dailyPlan"]), 7)
+        self.assertEqual([d["day"] for d in plan["dailyPlan"]], list(range(1, 8)))
+        self.assertEqual(plan["dailyPlan"][-1]["kind"], "return")
+        self.assertGreater(plan["costs"]["total"], 0)
+        self.assertEqual(plan["costs"]["total"], plan["costs"]["per_person"] * 2)
+        self.assertEqual({r["id"] for r in plan["route"]}, {POKHARA, CHITWAN})
+
+    def test_plan_adds_acclimatise_day_for_everest(self):
+        plan = self._plan(place_ids=[EVEREST], days=14)
+        kinds = [d["kind"] for d in plan["dailyPlan"]]
+        self.assertIn("acclimatise", kinds)
+
+    def test_plan_flyin_adds_buffer(self):
+        plan = self._plan(place_ids=[JOMSOM], days=7)
+        self.assertIn("buffer", [d["kind"] for d in plan["dailyPlan"]])
+
+    def test_plan_trims_when_days_short(self):
+        plan = self._plan(place_ids=[POKHARA, CHITWAN, LUMBINI, EVEREST], days=4)
+        self.assertEqual(len(plan["dailyPlan"]), 4)
+        self.assertTrue(any("dropped" in w.lower() for w in plan["warnings"]))
+
+    def test_plan_out_of_season_warns(self):
+        plan = self._plan(place_ids=[EVEREST], days=14, month=7)
+        self.assertTrue(any("season" in w.lower() for w in plan["warnings"]))
+
+    def test_plan_unknown_ids_warn_not_fail(self):
+        plan = self._plan(place_ids=[POKHARA, 999999, POKHARA])
+        self.assertEqual(len(plan["route"]), 1)
+        self.assertTrue(any("999999" in w for w in plan["warnings"]))
+
+    def test_plan_interests_only_picks_places(self):
+        plan = self._plan(interests=["Cultural & Religious Sites"], days=6)
+        self.assertGreaterEqual(len(plan["route"]), 1)
+        self.assertEqual(len(plan["dailyPlan"]), 6)
+
+    def test_plan_rejects_empty(self):
+        with self.assertRaises(ValueError):
+            self._plan()
+
+    def test_plan_without_month(self):
+        plan = self._plan(place_ids=[CHITWAN], month=None, days=3)
+        self.assertEqual(len(plan["dailyPlan"]), 3)
+
+
+class PlanEndpointTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        os.environ.setdefault("JWT_SECRET_KEY", "test-only-secret")
+        from app.app import create_app
+        cls.client = create_app().test_client()
+
+    def test_plan_endpoint_ok(self):
+        r = self.client.post("/api/itineraries/plan", json={"place_ids": [POKHARA], "days": 4})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(r.get_json()["dailyPlan"]), 4)
+
+    def test_plan_endpoint_400_on_empty(self):
+        r = self.client.post("/api/itineraries/plan", json={"days": 4})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("error", r.get_json())
 
 
 if __name__ == "__main__":
