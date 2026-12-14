@@ -103,6 +103,13 @@ def run(sources=SOURCES):
         rec.finished_at = datetime.utcnow()
         db.session.commit()
         out.append(rec.to_dict())
+    if os.getenv("WATCH_EMAILS", "1") != "0":
+        try:
+            from . import watch
+            watch.notify(datetime.utcnow())
+        except Exception as exc:  # emails are best-effort; never fail the refresh
+            db.session.rollback()
+            log.warning("watch notify failed: %s", exc)
     return out
 
 
