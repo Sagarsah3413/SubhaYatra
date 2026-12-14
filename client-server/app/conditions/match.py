@@ -151,7 +151,7 @@ def check_plan(plan, start_date, now, alerts=None, snapshots=None, last_run=None
         last_run = db_last if last_run is None else last_run
     today = now.date()
     horizon = today + timedelta(days=FORECAST_DAYS - 1)
-    legs, suggestions, beyond = [], [], []
+    legs, suggestions, beyond, within = [], [], [], False
     for day, t, a, b in _legs(plan):
         if not (_has_coords(a) and _has_coords(b)):
             continue
@@ -177,6 +177,7 @@ def check_plan(plan, start_date, now, alerts=None, snapshots=None, last_run=None
                         x["effect"] = "caution"
                         x["note"] = "blocked today; may reopen before your travel date"
         if when and today <= when <= horizon:
+            within = True
             snap = _nearest_snapshot(b["lat"], b["lon"], snapshots)
             hours = _day_hours(snap, when)
             if hours:
@@ -203,6 +204,7 @@ def check_plan(plan, start_date, now, alerts=None, snapshots=None, last_run=None
         "suggestions": suggestions,
         "data_age_minutes": int((now - last_run).total_seconds() // 60) if last_run else None,
         "forecast_from": (min(beyond) - timedelta(days=FORECAST_DAYS - 1)) if beyond else None,
+        "forecast_partial": bool(beyond) and within,
     }
 
 

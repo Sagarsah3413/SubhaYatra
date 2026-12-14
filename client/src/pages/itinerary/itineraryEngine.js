@@ -89,6 +89,7 @@ export const buildItineraryPayload = (plan, startDate) => {
     start_date: hasDate ? startDate : null,
     end_date: hasDate && days.length ? addDays(startDate, days.length - 1) : null,
     items,
+    plan_json: plan,
   };
 };
 

@@ -78,6 +78,26 @@ class ItineraryService {
    * @param {Object} payload  {title, description, start_date, end_date, is_public, total_budget, items:[...]}
    * @returns {Promise<Object>} the created itinerary (to_dict shape, incl. id + items)
    */
+  /**
+   * Live road, weather and flight verdicts for a plan.
+   * @param {Object} plan  planner response
+   * @param {string} [startDate]  YYYY-MM-DD
+   */
+  async checkConditions(plan, startDate) {
+    const response = await fetch(`${API_BASE_URL}/api/conditions/check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plan, start_date: startDate || null }),
+    });
+    return this.parse(response);
+  }
+
+  /** The shareable trip pack behind /trip/:token (no sign-in needed). */
+  async getTripPack(token) {
+    const response = await fetch(`${API_BASE_URL}/api/trips/${encodeURIComponent(token)}`);
+    return this.parse(response);
+  }
+
   async planTrip(request) {
     const response = await fetch(`${API_BASE_URL}/api/itineraries/plan`, {
       method: 'POST',

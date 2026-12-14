@@ -33,6 +33,11 @@ describe('buildItineraryPayload', () => {
     expect(p.total_budget).toBe('NPR 50000');
   });
 
+  it('carries the full plan for the trip pack', () => {
+    const p = buildItineraryPayload(plan, '2026-10-05');
+    expect(p.plan_json).toBe(plan);
+  });
+
   it('sends null dates without a start date', () => {
     const p = buildItineraryPayload(plan, '');
     expect(p.start_date).toBeNull();

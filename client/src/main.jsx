@@ -49,6 +49,13 @@ const renderApp = () => {
   root.render(AppWithProviders);
 };
 
+// Trip packs work offline through a small service worker (production builds only).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => { /* offline packs unavailable */ });
+  });
+}
+
 // Handle potential errors during initialization
 try {
   renderApp();

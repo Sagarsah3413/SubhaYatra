@@ -1,9 +1,12 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   FaBus, FaPlane, FaCar, FaWalking, FaTimes, FaSave, FaCopy, FaPrint, FaPen,
   FaSpinner, FaExclamationTriangle, FaHotel, FaUtensils,
 } from 'react-icons/fa';
 import { formatNpr, addDays } from './itineraryEngine';
+import ConditionsPanel, { LegBadge, LegAlerts } from './ConditionsPanel';
+import { legsByDay } from './conditions';
+import itineraryService from '../../services/itineraryService';
 
 const KIND_LABEL = {
   transfer: 'Travel day',
@@ -83,7 +86,7 @@ function RouteStrip({ plan, onRemoveStop, busy }) {
   );
 }
 
-function DayCard({ day, date }) {
+function DayCard({ day, date, leg }) {
   const kind = KIND_LABEL[day.kind];
   const t = day.transfer;
   return (
@@ -112,6 +115,12 @@ function DayCard({ day, date }) {
               <p className="mt-0.5 text-surface-600 dark:text-slate-400">Or by {t.alt_mode}: about {hours(t.alt_hours)}</p>
             ) : null}
             {t.note && <p className="mt-1 text-[13px] text-surface-600 dark:text-slate-400">{t.note}</p>}
+            {leg && (
+              <div className="mt-2 border-t border-navy-100 pt-2 dark:border-navy-700">
+                <LegBadge leg={leg} />
+                <LegAlerts leg={leg} />
+              </div>
+            )}
           </div>
         )}
 
@@ -142,7 +151,25 @@ function Panel({ title, children }) {
   );
 }
 
+/** Live conditions for the plan on screen; re-checked when the plan or dates change. */
+function useConditions(plan, startDate) {
+  const [state, setState] = useState({ result: null, loading: true, error: false });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setState((s) => ({ ...s, loading: true, error: false }));
+    itineraryService.checkConditions(plan, startDate)
+      .then((result) => live && setState({ result, loading: false, error: false }))
+      .catch(() => live && setState({ result: null, loading: false, error: true }));
+    return () => { live = false; };
+  }, [plan, startDate, attempt]);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  return { ...state, retry };
+}
+
 export default function PlanView({ plan, startDate, onRemoveStop, onEdit, onSave, onCopy, isSaving, isPlanning }) {
+  const conditions = useConditions(plan, startDate);
+  const legs = legsByDay(conditions.result);
   const c = plan.costs;
   const travellers = plan.inputs?.travellers || 1;
   const rows = [
@@ -171,6 +198,9 @@ export default function PlanView({ plan, startDate, onRemoveStop, onEdit, onSave
 
       <RouteStrip plan={plan} onRemoveStop={onRemoveStop} busy={isPlanning} />
 
+      <ConditionsPanel result={conditions.result} loading={conditions.loading}
+        error={conditions.error} onRetry={conditions.retry} />
+
       {plan.warnings?.length > 0 && (
         <div role="note" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-[15px] text-amber-700 dark:border-amber-600/50 dark:bg-amber-500/10 dark:text-amber-200">
           <p className="flex items-center gap-2 font-semibold"><FaExclamationTriangle aria-hidden /> Check before you go</p>
@@ -183,7 +213,7 @@ export default function PlanView({ plan, startDate, onRemoveStop, onEdit, onSave
       <div className={`grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] ${isPlanning ? 'opacity-60' : ''}`} aria-busy={isPlanning}>
         <ol className="space-y-4" aria-label="Day by day">
           {plan.dailyPlan.map((d, i) => (
-            <DayCard key={d.day} day={d} date={startDate ? addDays(startDate, i) : null} />
+            <DayCard key={d.day} day={d} leg={legs[d.day]} date={startDate ? addDays(startDate, i) : null} />
           ))}
         </ol>
 
