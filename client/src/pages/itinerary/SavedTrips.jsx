@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { FaSpinner, FaTrash } from 'react-icons/fa';
+import { Link } from 'react-router-dom';
+import { FaSpinner, FaTrash, FaSuitcase } from 'react-icons/fa';
 
 const box = 'rounded-xl border border-surface-200 bg-white p-6 dark:border-navy-700 dark:bg-navy-800';
 
@@ -56,7 +57,13 @@ export default function SavedTrips({ signedIn, trips, loading, error, onRetry, o
                   {[when, days.length ? `${days.length} days` : null, trip.total_budget].filter(Boolean).join(', ')}
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                {trip.plan && trip.share_token && (
+                  <Link to={`/trip/${trip.share_token}`}
+                    className="inline-flex items-center gap-2 rounded-lg bg-navy-600 px-3.5 py-2 text-[14px] font-semibold text-white hover:bg-navy-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 focus-visible:ring-offset-2">
+                    <FaSuitcase aria-hidden /> Trip pack
+                  </Link>
+                )}
                 {days.length > 0 && (
                   <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : trip.id)}
                     className="rounded-lg border border-surface-300 px-3.5 py-2 text-[14px] font-medium hover:bg-surface-100 dark:border-navy-700 dark:hover:bg-navy-700">

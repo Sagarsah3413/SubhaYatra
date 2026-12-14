@@ -156,6 +156,16 @@ class FlightAndWeatherTests(unittest.TestCase):
         self.assertEqual(r["forecast_from"], date(2027, 1, 14))
         self.assertIsNone(r["legs"][0]["weather"])
 
+    def test_trip_partly_inside_forecast_window_is_partial(self):
+        p = {"start": KTM, "dailyPlan": [
+            {"day": 1, "place": PHEWA, "transfer": {"from": "Kathmandu", "to": "Phewa Lake", "mode": "tourist bus", "hours": 7}},
+            {"day": 9, "place": KTM, "transfer": {"from": "Phewa Lake", "to": "Kathmandu", "mode": "tourist bus", "hours": 7}},
+        ]}
+        r = check([], start=date(2026, 12, 15), p=p)
+        self.assertTrue(r["forecast_partial"])
+        self.assertEqual(r["forecast_from"], date(2026, 12, 17))
+        self.assertFalse(check([], start=date(2027, 1, 20))["forecast_partial"])
+
     def test_no_start_date_no_forecast(self):
         r = check([])
         self.assertIsNone(r["forecast_from"])

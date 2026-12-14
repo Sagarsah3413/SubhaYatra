@@ -35,6 +35,7 @@ const AddPlace = lazy(() => import("./pages/AddPlace"));
 const SignUpPage = lazy(() => import("./pages/SignUp"));
 const SignInPage = lazy(() => import("./pages/SignIn"));
 const Itinerary = lazy(() => import("./pages/Itinerary"));
+const TripPack = lazy(() => import("./pages/TripPack"));
 const Wishlist = lazy(() => import("./pages/Wishlist"));
 const Help = lazy(() => import("./pages/Help"));
 const ExploreNepal = lazy(() => import("./pages/ExploreNepal"));
@@ -237,6 +238,7 @@ const App = memo(() => (
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<Contact />} />
             <Route path="/itinerary" element={<Itinerary />} />
+            <Route path="/trip/:token" element={<TripPack />} />
             <Route path="/provinces" element={<ExploreNepal />} />
             <Route path="/explore" element={<ExplorerPage />} />
             <Route path="/wishlist" element={<Wishlist />} />

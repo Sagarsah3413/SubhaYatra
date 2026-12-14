@@ -7,6 +7,9 @@ mutating/listing routes here require that header; a single public itinerary can
 still be read anonymously.
 """
 
+import json
+import re
+import secrets
 from datetime import datetime
 
 from flask import Blueprint, request, jsonify
@@ -18,6 +21,9 @@ from ..planner import engine as planner
 itinerary_bp = Blueprint('itinerary', __name__)
 
 DEFAULT_TITLE = 'My Trip'
+MAX_PLAN_BYTES = 200_000
+MAX_PLAN_DAYS = 60
+TOKEN_RE = re.compile(r'^[A-Za-z0-9_-]{16,64}$')
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────
@@ -73,7 +79,23 @@ def _validate_payload(data):
             if not isinstance(item, dict):
                 return f'items[{idx}] must be an object', 400
 
+    if data.get('plan_json') is not None:
+        plan = data['plan_json']
+        if not isinstance(plan, dict) or not isinstance(plan.get('dailyPlan'), list) \
+                or not 0 < len(plan['dailyPlan']) <= MAX_PLAN_DAYS:
+            return f'plan_json must be a plan object with 1 to {MAX_PLAN_DAYS} days', 400
+        if len(json.dumps(plan)) > MAX_PLAN_BYTES:
+            return 'plan_json is too large', 400
+
     return None, None
+
+
+def _plan_text(plan):
+    return json.dumps(plan) if plan is not None else None
+
+
+def _new_token():
+    return secrets.token_urlsafe(16)
 
 
 def _build_items(itinerary_id, items_data):
@@ -121,7 +143,7 @@ def list_itineraries():
     clerk_id = request.current_user['user_id']
     items    = Itinerary.query.filter_by(clerk_id=clerk_id)\
                               .order_by(Itinerary.created_at.desc()).all()
-    return jsonify([i.to_dict() for i in items])
+    return jsonify([i.to_dict(owner=True) for i in items])
 
 
 @itinerary_bp.route('/itineraries', methods=['POST'])
@@ -153,6 +175,8 @@ def create_itinerary():
             end_date     = _parse_date(data.get('end_date')),
             is_public    = bool(data.get('is_public', False)),
             total_budget = data.get('total_budget'),
+            plan_json    = _plan_text(data.get('plan_json')),
+            share_token  = _new_token(),
         )
         db.session.add(itin)
         db.session.flush()  # get itin.id before adding items
@@ -165,7 +189,7 @@ def create_itinerary():
         db.session.rollback()
         return jsonify({'error': 'Could not create itinerary'}), 500
 
-    return jsonify(itin.to_dict()), 201
+    return jsonify(itin.to_dict(owner=True)), 201
 
 
 @itinerary_bp.route('/itineraries/<int:iid>', methods=['GET'])
@@ -176,11 +200,11 @@ def get_itinerary(iid):
     `X-Clerk-User-Id` header. Missing record → 404, non-owner → 403.
     """
     itin = Itinerary.query.get_or_404(iid)
-    if not itin.is_public:
-        clerk_id = get_verified_clerk_id()
-        if not clerk_id or clerk_id != itin.clerk_id:
-            return jsonify({'error': 'Access denied'}), 403
-    return jsonify(itin.to_dict())
+    clerk_id = get_verified_clerk_id()
+    is_owner = bool(clerk_id) and clerk_id == itin.clerk_id
+    if not itin.is_public and not is_owner:
+        return jsonify({'error': 'Access denied'}), 403
+    return jsonify(itin.to_dict(owner=is_owner))
 
 
 @itinerary_bp.route('/itineraries/<int:iid>', methods=['PUT'])
@@ -213,6 +237,10 @@ def update_itinerary(iid):
             itin.is_public = bool(data['is_public'])
         if 'total_budget' in data:
             itin.total_budget = data['total_budget']
+        if 'plan_json' in data:
+            itin.plan_json = _plan_text(data['plan_json'])
+        if not itin.share_token:
+            itin.share_token = _new_token()
 
         if 'items' in data:
             ItineraryItem.query.filter_by(itinerary_id=iid).delete()
@@ -224,7 +252,7 @@ def update_itinerary(iid):
         db.session.rollback()
         return jsonify({'error': 'Could not update itinerary'}), 500
 
-    return jsonify(itin.to_dict())
+    return jsonify(itin.to_dict(owner=True))
 
 
 @itinerary_bp.route('/itineraries/<int:iid>', methods=['DELETE'])
@@ -246,3 +274,48 @@ def delete_itinerary(iid):
         return jsonify({'error': 'Could not delete itinerary'}), 500
 
     return jsonify({'success': True})
+
+
+@itinerary_bp.route('/itineraries/<int:iid>/share-token', methods=['POST'])
+@clerk_user_required
+def regenerate_share_token(iid):
+    """POST /api/itineraries/<id>/share-token — new pack link; the old one stops working."""
+    itin = Itinerary.query.get_or_404(iid)
+    if not _is_owner(itin.clerk_id):
+        return jsonify({'error': 'Access denied'}), 403
+    itin.share_token = _new_token()
+    db.session.commit()
+    return jsonify({'share_token': itin.share_token})
+
+
+@itinerary_bp.route('/trips/<token>', methods=['GET'])
+def trip_pack(token):
+    """GET /api/trips/<token> — the printable, offline trip pack. The token is the secret,
+    so private trips work too; nothing about the owner is returned."""
+    from ..conditions import match, pack, refresh
+
+    if not TOKEN_RE.match(token or ''):
+        return jsonify({'error': 'Trip not found'}), 404
+    itin = Itinerary.query.filter_by(share_token=token).first()
+    plan = itin.plan() if itin else None
+    if not plan:
+        return jsonify({'error': 'Trip not found'}), 404
+    start = itin.start_date.date() if itin.start_date else None
+    try:
+        refresh.ensure_fresh()
+        conditions = match.check_plan(plan, start, datetime.utcnow())
+        if conditions['forecast_from']:
+            conditions['forecast_from'] = conditions['forecast_from'].isoformat()
+    except Exception:  # the pack must still load if live data is unavailable
+        db.session.rollback()
+        conditions = None
+    return jsonify({
+        'title': itin.title,
+        'start_date': start.isoformat() if start else None,
+        'plan': plan,
+        'permits': plan.get('permits') or [],
+        'packing': pack.packing_list(plan),
+        'cash_note': pack.cash_note(plan),
+        'emergency': pack.EMERGENCY,
+        'conditions': conditions,
+    })

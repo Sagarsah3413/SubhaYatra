@@ -429,16 +429,29 @@ class Itinerary(TimestampMixin, db.Model):
     items        = db.relationship('ItineraryItem', backref='itinerary',
                                    lazy=True, cascade='all, delete-orphan')
 
-    def to_dict(self):
-        return {
+    def plan(self):
+        """The stored planner response as a dict, or None."""
+        import json
+        try:
+            return json.loads(self.plan_json) if self.plan_json else None
+        except ValueError:
+            return None
+
+    def to_dict(self, owner=False):
+        """`owner=True` adds the share token: only the owner may hand out the pack link."""
+        out = {
             'id': self.id, 'clerk_id': self.clerk_id, 'user_name': self.user_name,
             'title': self.title, 'description': self.description,
             'start_date': self.start_date.isoformat() if self.start_date else None,
             'end_date':   self.end_date.isoformat()   if self.end_date   else None,
             'is_public': self.is_public, 'total_budget': self.total_budget,
             'items': [i.to_dict() for i in self.items],
+            'plan': self.plan(),
             'created_at': self.created_at.isoformat(),
         }
+        if owner:
+            out['share_token'] = self.share_token
+        return out
 
 
 class ItineraryItem(db.Model):
