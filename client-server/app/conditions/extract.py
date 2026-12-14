@@ -15,6 +15,9 @@ from . import corridors
 ALERT_TTL = timedelta(hours=72)
 SNAP_KM = 5             # a place this close to exactly one corridor names that corridor
 CARRY_PENALTY = 0.8     # confidence multiplier when the highway comes from the article title
+_CLOCK = r"\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)"
+TIME_WINDOW = re.compile(rf"(?:from|between)\s+{_CLOCK}\s+(?:to|and|until|till|-)\s+{_CLOCK}"
+                         rf"|{_CLOCK}\s*[-–]\s*{_CLOCK}|designated closure", re.I)
 FUZZY_MIN_LEN = 8       # shorter names must match as whole words
 FUZZY_CUTOFF = 88
 
@@ -105,6 +108,8 @@ def alerts_from_article(article, source="news"):
         label, conf = classify(s)
         if label == "irrelevant":
             continue
+        if label == "blocked" and TIME_WINDOW.search(s):
+            label = "timed_closure"  # a scheduled daily closure, passable outside the window
         ln = link(s)
         if not ln["highway"] and not ln["places"] and title_highway:
             # The sentence names no road, but the whole article is about one.

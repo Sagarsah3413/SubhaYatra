@@ -36,14 +36,28 @@ def article_links(html, base):
     return out
 
 
+def _parse_time(value):
+    """ISO-ish timestamp -> naive UTC. Zone-less values from these sites are Nepal time."""
+    try:
+        dt = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return to_utc_naive(dt) if dt.tzinfo else dt - NPT
+
+
 def _published(soup, html, url):
-    for attrs in ({"property": "article:published_time"}, {"itemprop": "datePublished"}):
+    candidates = []
+    for attrs in ({"itemprop": "datePublished"}, {"property": "article:published_time"}):
         tag = soup.find("meta", attrs=attrs)
         if tag and tag.get("content"):
-            return to_utc_naive(tag["content"])
-    m = re.search(r'"datePublished"\s*:\s*"([^"]+)"', html)
-    if m:
-        return to_utc_naive(m.group(1))
+            candidates.append(tag["content"])
+    candidates += re.findall(r'"datePublished"\s*:\s*"([^"]+)"', html)
+    # A value with an explicit zone beats a zone-less one.
+    candidates.sort(key=lambda v: 0 if re.search(r"(Z|[+-]\d\d:?\d\d)$", v.strip()) else 1)
+    for value in candidates:
+        parsed = _parse_time(value)
+        if parsed:
+            return parsed
     m = re.search(r"/(20\d\d)/(\d\d)/(\d\d)/", url)
     if m:  # URL gives only the day: use noon Nepal time so the UTC date matches
         return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)), 12) - NPT

@@ -30,7 +30,7 @@ class RoadAlert(db.Model):
     source       = db.Column(db.String(16), nullable=False)          # news | bipad
     url          = db.Column(db.String(512), nullable=False)
     published_at = db.Column(db.DateTime, nullable=False, index=True)
-    status       = db.Column(db.String(16), nullable=False)          # blocked | one_way | resumed | landslide | flood
+    status       = db.Column(db.String(16), nullable=False)          # blocked | one_way | timed_closure | resumed | landslide | flood
     highway      = db.Column(db.String(32), nullable=True, index=True)
     section      = db.Column(db.String(255), nullable=False, default="")
     lat          = db.Column(db.Float, nullable=True)
