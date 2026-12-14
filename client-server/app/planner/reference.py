@@ -179,6 +179,10 @@ GUIDE_DAY = (3500, 5000)
 PORTER_DAY = (2500, 3500)
 GUIDE_SOURCE = "guide_cost"
 
+# A domestic flight not in FLIGHTS (rare fly-in strips): the spread of the
+# listed mountain routes above, per person one way. Source: estimate.
+FALLBACK_FLIGHT = {"foreign_usd": (120, 220), "nepali_npr": (5000, 9000)}
+
 # code -> name, fees {foreign, saarc, nepali} in NPR, note, and match rules
 # (name keywords and/or districts). A permit matches a place when any keyword
 # is in its name, or its district is listed.

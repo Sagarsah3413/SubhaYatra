@@ -17,6 +17,7 @@ from ..database import db
 from ..models import Itinerary, ItineraryItem
 from ..auth import clerk_user_required, get_verified_clerk_id
 from ..planner import engine as planner
+from ..planner import treks as planner_treks
 
 itinerary_bp = Blueprint('itinerary', __name__)
 
@@ -134,6 +135,12 @@ def plan_itinerary():
         return jsonify(planner.build_plan(body))
     except ValueError as exc:
         return jsonify({'error': str(exc)}), 400
+
+
+@itinerary_bp.route('/itineraries/treks', methods=['GET'])
+def list_treks():
+    """GET /api/itineraries/treks — the curated classic treks the planner knows."""
+    return jsonify(planner_treks.summary())
 
 
 @itinerary_bp.route('/itineraries', methods=['GET'])

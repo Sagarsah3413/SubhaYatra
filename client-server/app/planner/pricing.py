@@ -96,8 +96,12 @@ def fare(leg, group, tier, travellers):
     return r
 
 
-def fallback_fare(leg, tier):
-    """Rough per-person road fare from distance, for routes not in the table."""
+def fallback_fare(leg, tier, group="foreign"):
+    """Rough per-person fare for routes not in the table: a flight from the
+    spread of listed mountain flights, else a road fare from distance."""
+    if "flight" in (leg.get("mode") or "").lower():
+        f = ref.FALLBACK_FLIGHT
+        return scale(f["foreign_usd"], ref.USD_NPR) if group == "foreign" else f["nepali_npr"]
     km = leg.get("km") or 60
     lo, hi = FALLBACK_PER_KM.get(tier, FALLBACK_PER_KM["mid"])
     return (max(200, int(km * lo) // 50 * 50), max(400, int(km * hi) // 50 * 50))
