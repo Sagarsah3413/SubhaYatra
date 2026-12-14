@@ -20,6 +20,7 @@ import SearchBar from '../../pages/SearchBar.jsx';
 const LINKS = [
     { to: '/explore', label: 'Explore' },
     { to: '/itinerary', label: 'Plan a trip' },
+    { to: '/local-help', label: 'Local help' },
     { to: '/provinces', label: 'Provinces' },
 ];
 

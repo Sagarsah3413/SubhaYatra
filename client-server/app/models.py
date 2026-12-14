@@ -521,3 +521,66 @@ class SearchHistory(TimestampMixin, db.Model):
     query_type       = db.Column(db.String(50),  default='general')
     response_summary = db.Column(db.Text,        nullable=True)
     is_favorite      = db.Column(db.Boolean,     default=False)
+
+
+# ─────────────────────────────────────────────
+# LOCAL HELP: guides, porters, agencies
+# ─────────────────────────────────────────────
+
+class Provider(TimestampMixin, db.Model):
+    """A guide, porter or agency. Public only once an admin approves it; the
+    'Verified' badge means an admin checked the licence, and is never self-set."""
+    __tablename__ = 'providers'
+    id          = db.Column(db.Integer, primary_key=True)
+    name        = db.Column(db.String(160), nullable=False)
+    kind        = db.Column(db.String(16),  nullable=False, index=True)    # guide | porter | agency
+    districts   = db.Column(db.Text,        nullable=False, default='')    # comma-separated, lowercase
+    languages   = db.Column(db.String(255), nullable=False, default='')
+    licence_no  = db.Column(db.String(64),  nullable=True)
+    phone       = db.Column(db.String(32),  nullable=False)
+    email       = db.Column(db.String(255), nullable=True)
+    website     = db.Column(db.String(255), nullable=True)
+    price_note  = db.Column(db.String(255), nullable=True)
+    about       = db.Column(db.Text,        nullable=True)
+    verified    = db.Column(db.Boolean,     nullable=False, default=False)
+    status      = db.Column(db.String(16),  nullable=False, default='pending', index=True)  # pending | approved | rejected
+    is_sample   = db.Column(db.Boolean,     nullable=False, default=False)
+    clerk_id    = db.Column(db.String(128), nullable=True, index=True)
+
+    def district_list(self):
+        return [d for d in (self.districts or '').split(',') if d]
+
+    def to_public(self):
+        """Listing view: no contact details (those are revealed one at a time, with a referral)."""
+        return {
+            'id': self.id, 'name': self.name, 'kind': self.kind, 'districts': self.district_list(),
+            'languages': self.languages, 'price_note': self.price_note, 'about': self.about,
+            'verified': bool(self.verified), 'has_licence': bool(self.licence_no),
+            'is_sample': bool(self.is_sample),
+        }
+
+    def to_contact(self):
+        return {'id': self.id, 'name': self.name, 'phone': self.phone,
+                'email': self.email, 'website': self.website}
+
+    def to_admin(self):
+        out = self.to_public()
+        out.update(self.to_contact())
+        out.update({'licence_no': self.licence_no, 'status': self.status, 'clerk_id': self.clerk_id,
+                    'created_at': self.created_at.isoformat() if self.created_at else None})
+        return out
+
+
+class Referral(db.Model):
+    """One contact reveal: which provider, from which trip pack (if any), from whom
+    (a salted IP hash, never the IP), counted at most once per day."""
+    __tablename__ = 'referrals'
+    __table_args__ = (db.UniqueConstraint('provider_id', 'trip_token', 'ip_hash', 'day',
+                                          name='uq_referral_once_per_day'),)
+    id          = db.Column(db.Integer, primary_key=True)
+    provider_id = db.Column(db.Integer, db.ForeignKey('providers.id', ondelete='CASCADE'),
+                            nullable=False, index=True)
+    trip_token  = db.Column(db.String(64), nullable=False, default='')   # '' when not from a trip pack
+    ip_hash     = db.Column(db.String(64), nullable=False)
+    day         = db.Column(db.Date,       nullable=False)
+    created_at  = db.Column(db.DateTime,   nullable=False, default=datetime.utcnow)

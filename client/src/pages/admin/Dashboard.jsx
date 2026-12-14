@@ -3,6 +3,7 @@ import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import UserStatsCard from "../../components/UserStatsCard";
 import { API_URL as API } from "../../config/api";
+import ProvidersModeration from './ProvidersModeration';
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
@@ -635,6 +636,18 @@ export default function AdminDashboard() {
                 <span>Search History</span>
               </div>
               {activeTab === 'searches' && (
+                <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-navy-600 to-blue-500 rounded-t-full"></div>
+              )}
+            </button>
+
+            <button
+              onClick={() => setActiveTab('providers')}
+              className={`relative px-8 py-4 font-bold transition-all duration-300 ${
+                activeTab === 'providers' ? 'text-navy-600' : 'text-slate-600 hover:text-slate-800'
+              }`}
+            >
+              <span>Local help</span>
+              {activeTab === 'providers' && (
                 <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-navy-600 to-blue-500 rounded-t-full"></div>
               )}
             </button>
@@ -1423,6 +1436,8 @@ export default function AdminDashboard() {
               )}
             </div>
           </div>
+        ) : activeTab === 'providers' ? (
+          <ProvidersModeration getAuthHeaders={getAuthHeaders} />
         ) : null}
       </main>
 
