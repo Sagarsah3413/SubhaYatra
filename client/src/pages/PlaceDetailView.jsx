@@ -6,7 +6,7 @@ import Seo from "../components/Seo";
 import Footer from "../components/footer/Footer";
 import imageService from "../services/imageService";
 import { API_URL } from "../config/api";
-import PriceTag from "../components/PriceTag";
+import TypicalPrice from "../components/TypicalPrice";
 import { PROVINCES, displayName } from "./explorer/explorerUtils";
 
 // Older rows store the province as its number (1-7); show the official name.
@@ -279,7 +279,7 @@ export default function PlaceDetailView() {
                 </p>
                 
                 {/* Price Range */}
-                <PriceTag value={hotel.price_range} per="night" size="md" />
+                <TypicalPrice typical={place?.typical_prices} per="night" size="md" />
               </div>
               
               <div className="flex items-center gap-2 ml-4">
@@ -438,7 +438,7 @@ export default function PlaceDetailView() {
                 </p>
                 
                 {/* Price Range */}
-                <PriceTag value={restaurant.price_range} per="person" size="md" />
+                <TypicalPrice typical={place?.typical_prices} per="meal" size="md" />
               </div>
               
               <div className="flex items-center gap-2 ml-4">
@@ -942,7 +942,7 @@ export default function PlaceDetailView() {
                           {hotel.rating?.toFixed(1)}
                         </span>
                       </div>
-                      <PriceTag value={hotel.price_range} per="night" />
+                      <TypicalPrice typical={place.typical_prices} per="night" />
                     </div>
                   </div>
                 </div>
@@ -1001,7 +1001,7 @@ export default function PlaceDetailView() {
                           {restaurant.rating?.toFixed(1)}
                         </span>
                       </div>
-                      <PriceTag value={restaurant.price_range} per="person" />
+                      <TypicalPrice typical={place.typical_prices} per="meal" />
                     </div>
                   </div>
                 </div>
