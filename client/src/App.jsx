@@ -1,4 +1,4 @@
-import { useState, useEffect, memo } from "react";
+import { useState, memo } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import "./App.css";
 import { useUser } from "@clerk/clerk-react";
@@ -23,7 +23,6 @@ const Footer = lazy(() => import("./components/footer/Footer"));
 const AllPlacesDetail = lazy(() => import("./pages/AllPlacesDetail"));
 const AllSpotsDetails = lazy(() => import("./pages/AllSpotsDetail"));
 const AllNatureDetail = lazy(() => import("./pages/AllNatureDetail"));
-const SearchResultPage = lazy(() => import("./pages/SearchResultPageNew"));
 const ChatPage = lazy(() => import("./pages/ChatPage"));
 const RecommendationPage = lazy(() => import("./pages/RecommendationPage"));
 const PlaceDetailView = lazy(() => import("./pages/PlaceDetailView"));
@@ -42,7 +41,6 @@ const Help = lazy(() => import("./pages/Help"));
 const ExploreNepal = lazy(() => import("./pages/ExploreNepal"));
 const ExplorerPage = lazy(() => import("./pages/explorer/ExplorerPage"));
 const FAQ = lazy(() => import("./pages/FAQ"));
-const NewsletterArchive = lazy(() => import("./pages/NewsletterArchive"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const PhotoCredits = lazy(() => import("./pages/PhotoCredits"));
@@ -62,20 +60,9 @@ const AdminRoute = lazy(() => import("./pages/admin/AdminRoute"));
 
 // Test Pages - Removed (cleanup completed)
 
-// Homepage data
-import { hotelService } from "./services/hotelService";
-
-const SEARCH_SEGMENTS = [
-  { key: "all", label: "homepage.searchAll", placeholder: "homepage.searchPlaceholder" },
-  { key: "hotel", label: "homepage.hotels", placeholder: "homepage.searchHotels" },
-  { key: "place", label: "homepage.thingsToDo", placeholder: "homepage.searchActivities" },
-  { key: "restaurant", label: "homepage.restaurants", placeholder: "homepage.searchRestaurants" },
-];
-
-// Search: one segmented control + one field. The segment narrows the search.
-const HomeSearch = memo(({ hotelCount }) => {
+// Search: one field for places. Submitting opens the explorer filtered by name.
+const HomeSearch = memo(() => {
   const { t } = useTranslation();
-  const [segment, setSegment] = useState(SEARCH_SEGMENTS[0]);
 
   return (
     <section aria-labelledby="search-title" className="mx-auto max-w-6xl px-4 pb-6 pt-20 sm:px-6 sm:pt-24">
@@ -84,39 +71,11 @@ const HomeSearch = memo(({ hotelCount }) => {
           Already know where?
         </h2>
         <p className="mt-3 text-[17px] text-surface-600 dark:text-slate-400">
-          {hotelCount > 0
-            ? `Search ${hotelCount.toLocaleString()} stays, plus restaurants and places across all seven provinces.`
-            : "Search stays, restaurants and places across all seven provinces."}
+          Search places, treks and towns across all seven provinces.
         </p>
 
-        <div
-          role="radiogroup"
-          aria-label="Search in"
-          className="mx-auto mt-7 inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-navy-900/[0.05] p-1 dark:bg-white/[0.08]"
-        >
-          {SEARCH_SEGMENTS.map((s) => {
-            const active = s.key === segment.key;
-            return (
-              <button
-                key={s.key}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => setSegment(s)}
-                className={`whitespace-nowrap rounded-full px-4 py-2 text-[14px] font-medium transition-[background-color,color,box-shadow] duration-200 ${
-                  active
-                    ? "bg-white text-navy-900 shadow-sm dark:bg-navy-700 dark:text-white"
-                    : "text-navy-900/65 hover:text-navy-900 dark:text-white/65 dark:hover:text-white"
-                }`}
-              >
-                {t(s.label)}
-              </button>
-            );
-          })}
-        </div>
-
         <div className="mt-6">
-          <SearchBar placeholder={t(segment.placeholder)} category={segment.key} />
+          <SearchBar placeholder={t("homepage.searchPlaceholder")} category="place" />
         </div>
       </div>
     </section>
@@ -152,20 +111,8 @@ SuggestBand.displayName = "SuggestBand";
 
 const MainApp = memo(() => {
   const navigate = useNavigate();
-  const [hotelCount, setHotelCount] = useState(0);
   // Shared by the season hero and the in-season section below it.
   const [month, setMonth] = useState(() => new Date().getMonth() + 1);
-
-  useEffect(() => {
-    let active = true;
-    hotelService
-      .getHotelCount()
-      .then((count) => active && setHotelCount(Number(count) || 0))
-      .catch(() => active && setHotelCount(0));
-    return () => {
-      active = false;
-    };
-  }, []);
 
   return (
     <div className="min-h-screen bg-surface-50 text-navy-900 dark:bg-navy-950 dark:text-white">
@@ -176,7 +123,7 @@ const MainApp = memo(() => {
         <Suspense fallback={<div className="h-[640px]" aria-hidden="true" />}>
           <InSeason month={month} />
         </Suspense>
-        <HomeSearch hotelCount={hotelCount} />
+        <HomeSearch />
         <SuggestBand />
       </main>
       <Suspense fallback={null}>
@@ -231,7 +178,7 @@ const App = memo(() => (
             <Route path="/all-places-detail" element={<AllPlacesDetail />} />
             <Route path="/all-famous-spots" element={<AllSpotsDetails />} />
             <Route path="/all-nature-places" element={<AllNatureDetail />} />
-            <Route path="/searchresult" element={<SearchResultPage />} />
+            <Route path="/searchresult" element={<LegacyRedirect to="/explore" />} />
             <Route path="/chat" element={<ChatPage />} />
             <Route path="/recommendation" element={<RecommendationPage />} />
             <Route path="/place/:placeId" element={<PlaceDetailView />} />
@@ -246,7 +193,6 @@ const App = memo(() => (
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/help" element={<Help />} />
             <Route path="/faq" element={<FAQ />} />
-            <Route path="/newsletter-archive" element={<NewsletterArchive />} />
             <Route path="/terms-of-service" element={<TermsOfService />} />
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
             <Route path="/photo-credits" element={<PhotoCredits />} />

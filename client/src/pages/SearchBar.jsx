@@ -76,8 +76,6 @@ export default function SearchBar({ placeholder, className = "", onSearch = null
         if (ticket !== requestRef.current) return;
         const all = [
           ...(data.results?.places || []).map((p) => ({ ...p, _type: "place", type: "place" })),
-          ...(data.results?.hotels || []).map((h) => ({ ...h, _type: "hotel", type: "hotel" })),
-          ...(data.results?.restaurants || []).map((r) => ({ ...r, _type: "restaurant", type: "restaurant" })),
         ]
           .sort((a, b) => calcRelevance(b, q) - calcRelevance(a, q))
           .slice(0, 8);
@@ -113,7 +111,7 @@ export default function SearchBar({ placeholder, className = "", onSearch = null
     }
     setOpen(false);
     performSearch(query, true);
-    navigate(`/searchresult?q=${encodeURIComponent(query)}&category=${category}`);
+    navigate(`/explore?q=${encodeURIComponent(query.trim())}`);
     if (onSearch) onSearch(query);
   };
 

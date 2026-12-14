@@ -1,12 +1,8 @@
-"""Users routes — sync from Clerk, login/logout tracking, newsletter."""
+"""Users routes — sync from Clerk, login/logout tracking."""
 
-import os, smtplib
-from datetime import datetime
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
 from flask import Blueprint, request, jsonify
 from ..database import db
-from ..models import User, Newsletter
+from ..models import User
 from ..auth import get_verified_clerk_id
 
 users_bp = Blueprint('users', __name__)
@@ -74,58 +70,3 @@ def get_me():
     if not user:
         return jsonify({'error': 'User not found'}), 404
     return jsonify(user.to_dict())
-
-
-@users_bp.route('/users/subscribe', methods=['POST'])
-def subscribe():
-    data  = request.get_json() or {}
-    email = data.get('email')
-    if not email or '@' not in email:
-        return jsonify({'error': 'Valid email required'}), 400
-
-    clerk_id = get_verified_clerk_id()
-    sub = Newsletter.query.filter_by(email=email).first()
-    if sub:
-        sub.is_active = True
-        sub.clerk_id  = clerk_id or sub.clerk_id
-    else:
-        sub = Newsletter(email=email, clerk_id=clerk_id,
-                         preferences=data.get('preferences', 'general'))
-        db.session.add(sub)
-
-    db.session.commit()
-    _send_welcome_email(email)
-    return jsonify({'message': 'Subscribed', 'email': email,
-                    'subscribed_at': sub.created_at.isoformat()})
-
-
-@users_bp.route('/users/unsubscribe', methods=['POST'])
-def unsubscribe():
-    data  = request.get_json() or {}
-    email = data.get('email')
-    sub   = Newsletter.query.filter_by(email=email).first()
-    if not sub:
-        return jsonify({'error': 'Email not found'}), 404
-    sub.is_active = False
-    db.session.commit()
-    return jsonify({'message': 'Unsubscribed'})
-
-
-def _send_welcome_email(to_email):
-    sender   = os.getenv('EMAIL_USER')
-    password = os.getenv('EMAIL_PASSWORD')
-    if not sender or not password:
-        return
-    try:
-        msg = MIMEMultipart('alternative')
-        msg['Subject'] = 'Welcome to SubhaYatra!'
-        msg['From']    = f'SubhaYatra <{sender}>'
-        msg['To']      = to_email
-        msg.attach(MIMEText('Thank you for subscribing to SubhaYatra!', 'plain'))
-        with smtplib.SMTP(os.getenv('SMTP_SERVER', 'smtp.gmail.com'),
-                          int(os.getenv('SMTP_PORT', '587'))) as s:
-            s.starttls()
-            s.login(sender, password)
-            s.sendmail(sender, to_email, msg.as_string())
-    except Exception as e:
-        print(f'⚠️ Welcome email failed: {e}')

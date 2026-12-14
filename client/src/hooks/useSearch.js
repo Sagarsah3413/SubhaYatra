@@ -18,7 +18,7 @@ export const useSearch = () => {
 
     const handleSearch = () => {
         if (!searchQuery.trim()) return;
-        navigate(`/searchresult?query=${encodeURIComponent(searchQuery)}`);
+        navigate(`/explore?q=${encodeURIComponent(searchQuery.trim())}`);
         setShowSearchModal(false);
         setSearchQuery('');
     };

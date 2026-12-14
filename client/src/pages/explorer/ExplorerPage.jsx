@@ -11,7 +11,7 @@ import ExplorerMap from './ExplorerMap';
 
 const PAGE_LIMIT = 24;
 
-const EMPTY_FILTERS = { month: '', difficulty: '', province: '', access: '' };
+const EMPTY_FILTERS = { month: '', difficulty: '', province: '', access: '', q: '' };
 const FILTER_KEYS = Object.keys(EMPTY_FILTERS);
 
 // Filters live in the URL (?month=10&province=Gandaki) so a filtered view can
@@ -52,7 +52,7 @@ export default function ExplorerPage() {
   const [filtersOpen, setFiltersOpen] = useState(false); // mobile collapsible
 
   const hasActive = Boolean(
-    filters.month || filters.difficulty || filters.province || filters.access,
+    filters.month || filters.difficulty || filters.province || filters.access || filters.q,
   );
 
   // Load filter options once.
@@ -78,6 +78,7 @@ export default function ExplorerPage() {
         difficulty: filters.difficulty,
         province: filters.province,
         access: filters.access,
+        q: filters.q,
         page,
         limit: PAGE_LIMIT,
       })
@@ -180,7 +181,16 @@ export default function ExplorerPage() {
                 ? 'Loading destinations…'
                 : error
                   ? ''
-                  : `${total} destination${total === 1 ? '' : 's'} found`}
+                  : `${total} destination${total === 1 ? '' : 's'} found${filters.q ? ` matching “${filters.q}”` : ''}`}
+              {filters.q && !loading && (
+                <button
+                  type="button"
+                  onClick={() => handleFilterChange('q', '')}
+                  className="ml-3 font-medium text-navy-900 underline underline-offset-2 dark:text-white"
+                >
+                  Clear search
+                </button>
+              )}
             </p>
             <button
               type="button"

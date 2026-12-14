@@ -141,5 +141,15 @@ class ChatRoutesTestCase(unittest.TestCase):
         self.client.get("/api/search?q=pokhara", headers=A)  # no save flag
         self.assertEqual(len(self.client.get("/api/chat/search-history", headers=A).get_json()), 1)
 
+    def test_search_has_no_hotel_results(self):
+        body = self.client.get("/api/search?q=hotel&category=hotels", headers=A).get_json()
+        self.assertEqual(set(body["results"]), {"places"})
+        body = self.client.get("/api/search?q=pokhara", headers=A).get_json()
+        self.assertEqual(set(body["results"]), {"places"})
+
+    def test_newsletter_endpoints_are_gone(self):
+        for path in ("/api/users/subscribe", "/api/users/unsubscribe"):
+            self.assertEqual(self.client.post(path, json={"email": "x@example.test"}).status_code, 404)
+
 if __name__ == "__main__":
     unittest.main()

@@ -247,6 +247,7 @@ def explore_places():
         results, meta = facets.filter_facets(
             month=month, difficulty=difficulty, province=province,
             access=access, page=page, limit=limit,
+            q=(request.args.get('q') or '').strip()[:80] or None,
         )
     except ValueError as e:
         return jsonify({'error': str(e)}), 400

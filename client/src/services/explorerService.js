@@ -48,7 +48,7 @@ class ExplorerService {
    * @param {number} [params.limit]
    * @returns {Promise<{destinations:Array, total:number, page:number, limit:number, pages:number, filters:Object}>}
    */
-  async explore({ month, difficulty, province, access, page, limit } = {}) {
+  async explore({ month, difficulty, province, access, q, page, limit } = {}) {
     try {
       const queryParams = new URLSearchParams();
 
@@ -57,6 +57,7 @@ class ExplorerService {
       if (difficulty) queryParams.append('difficulty', difficulty);
       if (province) queryParams.append('province', province);
       if (access) queryParams.append('access', access);
+      if (q) queryParams.append('q', q);
       if (page) queryParams.append('page', page);
       if (limit) queryParams.append('limit', limit);
 

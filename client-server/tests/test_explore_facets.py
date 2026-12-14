@@ -146,6 +146,23 @@ class ExploreFacetsTestCase(unittest.TestCase):
 
     # ── Backward compatibility (existing endpoint untouched) ──────────────────
 
+    def test_name_query_filters_by_destination_name(self):
+        if not self.has_data:
+            self.skipTest('no facets data')
+        name = facets.all_facets()[0]['destination']
+        r = self.client.get('/api/places/explore?limit=100&q=' + name[:5].lower())
+        self.assertEqual(r.status_code, 200)
+        body = r.get_json()
+        self.assertGreater(body['total'], 0)
+        for d in body['destinations']:
+            self.assertIn(name[:5].lower(), d['name'].lower())
+        self.assertEqual(body['filters']['q'], name[:5].lower())
+
+    def test_name_query_with_no_match_is_empty(self):
+        r = self.client.get('/api/places/explore?q=zzqqxxnomatch')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json()['total'], 0)
+
     def test_existing_places_endpoint_unchanged(self):
         r = self.client.get('/api/places?limit=5')
         self.assertEqual(r.status_code, 200)
