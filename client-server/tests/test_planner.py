@@ -57,6 +57,16 @@ class RoutingTests(unittest.TestCase):
         leg = routing.leg(data.HUBS["pokhara"], data.get_place(JOMSOM))
         self.assertIn("flight", leg["mode"])
 
+    def test_leg_return_from_flyin_is_flight(self):
+        leg = routing.leg(data.get_place(EVEREST), data.HUBS["kathmandu"])
+        self.assertIn("flight", leg["mode"])
+        self.assertLessEqual(leg["hours"], 4)
+
+    def test_leg_flyin_from_other_hub_connects_by_air(self):
+        leg = routing.leg(data.HUBS["pokhara"], data.get_place(EVEREST))
+        self.assertIn("flight", leg["mode"])
+        self.assertLessEqual(leg["hours"], 6)
+
     def test_leg_without_coords_has_default(self):
         a = {"name": "A", "lat": None, "lon": None, "access_type": "Road"}
         leg = routing.leg(a, data.HUBS["kathmandu"])
@@ -139,6 +149,8 @@ class EngineTests(unittest.TestCase):
         plan = self._plan(place_ids=[EVEREST], days=14)
         kinds = [d["kind"] for d in plan["dailyPlan"]]
         self.assertIn("acclimatise", kinds)
+        first = plan["dailyPlan"][0]["activities"][0]
+        self.assertTrue(first.startswith("Flight to Lukla"), first)
 
     def test_plan_flyin_adds_buffer(self):
         plan = self._plan(place_ids=[JOMSOM], days=7)

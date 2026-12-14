@@ -78,6 +78,17 @@ class ItineraryService {
    * @param {Object} payload  {title, description, start_date, end_date, is_public, total_budget, items:[...]}
    * @returns {Promise<Object>} the created itinerary (to_dict shape, incl. id + items)
    */
+  async planTrip(request) {
+    const response = await fetch(`${API_BASE_URL}/api/itineraries/plan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    });
+    const plan = await this.parse(response);
+    track('itinerary_planned', { days: plan.days, stops: plan.route?.length || 0 });
+    return plan;
+  }
+
   async create(clerkId, userName, payload) {
     try {
       const response = await fetch(`${API_BASE_URL}/api/itineraries`, {

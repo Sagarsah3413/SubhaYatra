@@ -85,23 +85,42 @@ def _curated(ha, hb):
     return CURATED.get((ha, hb)) or CURATED.get((hb, ha))
 
 
+def _connect(p, hub):
+    """Hours from point p to a hub, and whether that hop is by air."""
+    d = _dist(p, HUBS[hub])
+    if d is not None and d <= HUB_RADIUS_KM:
+        return 0, False
+    cur = _curated(nearest_hub(p), hub)
+    if cur:
+        bus, flight = cur
+        return (flight + 1, True) if flight else (bus, False)
+    if d is None:
+        return DEFAULT_HOURS, False
+    return _half(d * ROAD_FACTOR / AVG_SPEED_KMH), False
+
+
 def leg(a, b):
     """Transfer from a to b: mode, hours (door to door), km, note, alternative."""
     out = {"from": a.get("name"), "to": b.get("name"), "mode": "bus / jeep",
            "hours": DEFAULT_HOURS, "km": None, "note": "",
            "alt_mode": None, "alt_hours": None}
 
-    # Fly-in destinations: flight to the airstrip, then a short walk/drive.
-    strip = AIRSTRIPS.get(b.get("district")) if b.get("access_type") == "Fly-in" else None
-    if strip:
-        name, hub = strip
-        out.update(mode=f"flight to {name}", hours=3,
-                   note=f"Mountain flight from {HUBS[hub]['name']} to {name}; morning departures, "
+    # Fly-in destinations: a mountain flight to/from the airstrip, connecting
+    # through the strip's hub (by air where a scheduled route exists).
+    strip_b = AIRSTRIPS.get(b.get("district")) if b.get("access_type") == "Fly-in" else None
+    strip_a = AIRSTRIPS.get(a.get("district")) if a.get("access_type") == "Fly-in" else None
+    if strip_b or strip_a:
+        inbound = bool(strip_b)
+        name, hub = strip_b or strip_a
+        other = a if inbound else b
+        conn, by_air = _connect(other, hub)
+        hub_name = HUBS[hub]["name"]
+        out.update(mode=f"flight {'to' if inbound else 'from'} {name}", hours=3 + conn,
+                   note=f"Mountain flight between {hub_name} and {name}; morning departures, "
                         "often delayed by weather.",
-                   alt_mode="jeep", alt_hours=None)
-        if _dist(a, HUBS[hub]) and _dist(a, HUBS[hub]) > HUB_RADIUS_KM:
-            out["hours"] += _half(_dist(a, HUBS[hub]) * ROAD_FACTOR / AVG_SPEED_KMH)
-            out["note"] += f" Reach {HUBS[hub]['name']} first."
+                   alt_mode=None, alt_hours=None)
+        if conn:
+            out["note"] += f" Connect through {hub_name} by {'air' if by_air else 'road'}."
         d = _dist(a, b)
         out["km"] = round(d) if d else None
         return out
