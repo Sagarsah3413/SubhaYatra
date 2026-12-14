@@ -16,7 +16,7 @@ LISTINGS = (
     ("https://thehimalayantimes.com/nepal", "https://thehimalayantimes.com", "/nepal/"),
 )
 ROAD_TOPIC = re.compile(r"highway|road|landslide|blocked|obstruct|traffic", re.I)
-BOILERPLATE = re.compile(r"^(subscribe|share|more|read more|also read|published at|follow us)", re.I)
+BOILERPLATE = re.compile(r"^(subscribe|share|more|read more|also read|published at|follow us|©|key takeaways)", re.I)
 MAX_ARTICLES = 8
 NPT = timedelta(hours=5, minutes=45)
 
