@@ -118,6 +118,13 @@ def main():
     except TargetNotEmpty as exc:
         sys.exit(f"{exc}\nNothing was copied. Re-run with --replace to overwrite the target.")
     print(f"Done: {sum(report.values())} rows in {len(report)} tables, counts verified.")
+    # The tables now match the models, so mark the target as migrated to the latest
+    # Alembic revision; later schema changes then apply with `flask db upgrade`.
+    from flask_migrate import stamp
+    from app.app import create_app
+    with create_app().app_context():
+        stamp()
+    print("Stamped the target at the latest migration.")
 
 
 if __name__ == "__main__":

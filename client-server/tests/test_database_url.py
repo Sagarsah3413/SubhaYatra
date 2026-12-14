@@ -41,6 +41,17 @@ class DatabaseUrlTests(unittest.TestCase):
         uri = "postgresql+psycopg://u:p@host/db"
         self.assertEqual(database_uri({"DATABASE_URL": uri}), uri)
 
+    def test_test_runs_never_use_a_real_database_from_the_environment(self):
+        old = os.environ.get("DATABASE_URL")
+        os.environ["DATABASE_URL"] = NEON
+        try:
+            self.assertTrue(database_uri().startswith("sqlite:///"))
+        finally:
+            if old is None:
+                os.environ.pop("DATABASE_URL", None)
+            else:
+                os.environ["DATABASE_URL"] = old
+
     def test_postgres_engine_survives_neon_idle_suspend(self):
         opts = engine_options("postgresql+psycopg://u:p@host/db")
         self.assertTrue(opts["pool_pre_ping"])
