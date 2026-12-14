@@ -15,6 +15,8 @@ MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun",
 PACE = {"relaxed": 1.5, "balanced": 1.0, "packed": 0.75}
 LONG_LEG_HOURS = 6      # a transfer longer than this takes the whole day
 MAX_DAYS = 45
+MAX_PLACES = 15         # routing is cubic in stops; keeps the public endpoint cheap
+MAX_IDS = 200           # raw list cap, before dedupe and lookup
 SKIP_NAME_WORDS = ("lesser", "tiny", "spots", "small shrine")
 
 FALLBACK_ACTIVITIES = {
@@ -38,43 +40,63 @@ PRICE_ORDER = {"low": 0, "budget": 0, "medium": 1, "mid": 1, "moderate": 1, "hig
 # ── Request handling ──────────────────────────────────────────────────────
 
 def _int(value, lo, hi, default=None):
-    if value in (None, ""):
+    if value is None or value == "":
         return default
+    if isinstance(value, bool) or (isinstance(value, float) and not value.is_integer()):
+        raise ValueError(f"Expected a whole number, got {value!r}")
     try:
         v = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError(f"Expected a whole number, got {value!r}")
     if not lo <= v <= hi:
         raise ValueError(f"Value {v} must be between {lo} and {hi}")
     return v
 
 
+def _choice(value, allowed, default):
+    """A known option string, the default when absent, else a 400."""
+    if value is None or value == "":
+        return default
+    if not isinstance(value, str) or value not in allowed:
+        raise ValueError(f"Unknown option {value!r}; expected one of {', '.join(allowed)}")
+    return value
+
+
 def _parse(req):
+    if not isinstance(req, dict):
+        raise ValueError("Send the trip details as a JSON object.")
     days = _int(req.get("days"), 1, MAX_DAYS, 7)
     month = _int(req.get("month"), 1, 12, None)
-    start = req.get("start") if req.get("start") in data.HUBS else "kathmandu"
-    pace = req.get("pace") if req.get("pace") in PACE else "balanced"
-    tier = req.get("tier") if req.get("tier") in rules.TIERS else "mid"
-    group = req.get("group") if req.get("group") in rules.GROUPS else "foreign"
+    start = _choice(req.get("start"), tuple(data.HUBS), "kathmandu")
+    pace = _choice(req.get("pace"), tuple(PACE), "balanced")
+    tier = _choice(req.get("tier"), rules.TIERS, "mid")
+    group = _choice(req.get("group"), rules.GROUPS, "foreign")
     travellers = _int(req.get("travellers"), 1, 20, 1)
     ids = req.get("place_ids") or []
     interests = req.get("interests") or []
     if not isinstance(ids, list) or not isinstance(interests, list):
         raise ValueError("place_ids and interests must be lists")
+    if len(ids) > MAX_IDS or len(interests) > 20:
+        raise ValueError(f"Choose at most {MAX_PLACES} places.")
     return {"days": days, "month": month, "start": start, "pace": pace, "tier": tier,
             "group": group, "travellers": travellers, "place_ids": ids,
             "interests": [str(i) for i in interests]}
 
 
 def _resolve(ids, warnings):
-    seen, places = set(), []
+    seen, places, missing = set(), [], []
     for raw in ids:
         p = data.get_place(raw)
         if p is None:
-            warnings.append(f"Place {raw} was not found and was skipped.")
+            missing.append(str(raw)[:20])
         elif p["id"] not in seen:
             seen.add(p["id"])
             places.append(p)
+    if missing:
+        shown = ", ".join(missing[:5]) + (" and more" if len(missing) > 5 else "")
+        warnings.append(f"{len(missing)} place(s) were not found and were skipped: {shown}.")
+    if len(places) > MAX_PLACES:
+        raise ValueError(f"Choose at most {MAX_PLACES} places; you chose {len(places)}.")
     return places
 
 
@@ -176,9 +198,8 @@ def _fit(start, route, inp, warnings):
             nights = [nights[route.index(p)] for p in route_order]
             route = route_order
             continue
-        warnings.append(f"{inp['days']} days is very short for {route[0]['name']}; "
-                        f"about {total} days are recommended.")
-        break
+        raise ValueError(f"{route[0]['name']} needs at least {total} days "
+                         f"(including travel back to {start['name']}). Add days or choose a closer place.")
 
     # Extend: hand out spare days, longest natural stays first.
     spare = inp["days"] - total
@@ -289,9 +310,7 @@ def build_plan(req):
     add(start, "return", f"Return to {start['name']}", [
         f"{_cap(ret['mode'])} from {ret['from']} (~{ret['hours']:g} h)",
         "Souvenir shopping and a farewell dinner"], transfer=ret, stay=False)
-    days = days[:inp["days"]]
-    if days and days[-1]["kind"] != "return":
-        days[-1]["kind"] = "return"
+    assert len(days) == inp["days"], (len(days), inp["days"])
 
     # Warnings
     month = inp["month"]

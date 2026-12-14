@@ -119,6 +119,7 @@ const Itinerary = () => {
     try {
       const result = await itineraryService.planTrip(requestFor(f));
       setPlan(result);
+      setForm(f); // the form only changes once the plan for it exists
       setActiveTab('generated');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) {
@@ -130,7 +131,6 @@ const Itinerary = () => {
 
   const removeStop = (id) => {
     const next = { ...form, placeIds: (form.placeIds.length ? form.placeIds : plan.route.map((r) => r.id)).filter((x) => x !== id) };
-    setForm(next);
     runPlan(next);
   };
 
@@ -229,6 +229,11 @@ const Itinerary = () => {
           </>
         )}
 
+        {activeTab === 'generated' && planError && (
+          <p role="alert" className="mb-6 rounded-lg border border-crimson-400 bg-crimson-50 px-4 py-3 text-crimson-700 dark:bg-crimson-700/20 dark:text-crimson-100">
+            The plan was not updated: {planError}
+          </p>
+        )}
         {activeTab === 'generated' && plan && (
           <PlanView plan={plan} startDate={form.startDate} onRemoveStop={removeStop}
             onEdit={() => setActiveTab('create')} onSave={savePlan} onCopy={copyPlan}

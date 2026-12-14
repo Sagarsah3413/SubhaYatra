@@ -160,6 +160,31 @@ class EngineTests(unittest.TestCase):
         plan = self._plan(place_ids=[POKHARA, CHITWAN, LUMBINI, EVEREST], days=4)
         self.assertEqual(len(plan["dailyPlan"]), 4)
         self.assertTrue(any("dropped" in w.lower() for w in plan["warnings"]))
+        last = plan["dailyPlan"][-1]
+        self.assertEqual(last["kind"], "return")
+        self.assertIsNotNone(last["transfer"])
+        self.assertEqual(last["place"]["name"], "Kathmandu")
+        stays = sum(r["nights"] for r in plan["route"])
+        self.assertLessEqual(stays, 4)
+
+    def test_plan_below_minimum_raises(self):
+        with self.assertRaises(ValueError) as ctx:
+            self._plan(place_ids=[EVEREST], days=2)
+        self.assertIn("at least", str(ctx.exception))
+
+    def test_plan_rejects_too_many_places(self):
+        ids = [p["id"] for p in data.all_places()[:engine.MAX_PLACES + 1]]
+        with self.assertRaises(ValueError):
+            self._plan(place_ids=ids, days=45)
+
+    def test_unknown_ids_warning_capped(self):
+        plan = self._plan(place_ids=[POKHARA] + list(range(900000, 900100)))
+        self.assertLessEqual(len(plan["warnings"]), 2)
+
+    def test_bad_field_types_raise_value_error(self):
+        for bad in ({"start": []}, {"pace": {}}, {"days": float("inf")}, {"days": True}, {"days": 5.9}):
+            with self.assertRaises(ValueError, msg=str(bad)):
+                self._plan(place_ids=[POKHARA], **bad)
 
     def test_plan_out_of_season_warns(self):
         plan = self._plan(place_ids=[EVEREST], days=14, month=7)
@@ -195,6 +220,15 @@ class PlanEndpointTests(unittest.TestCase):
         r = self.client.post("/api/itineraries/plan", json={"place_ids": [POKHARA], "days": 4})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(len(r.get_json()["dailyPlan"]), 4)
+
+    def test_plan_endpoint_400_on_non_object_body(self):
+        r = self.client.post("/api/itineraries/plan", json=[1, 2])
+        self.assertEqual(r.status_code, 400)
+
+    def test_plan_endpoint_400_on_infinite_days(self):
+        r = self.client.post("/api/itineraries/plan", data='{"place_ids": [783], "days": Infinity}',
+                             content_type="application/json")
+        self.assertEqual(r.status_code, 400)
 
     def test_plan_endpoint_400_on_empty(self):
         r = self.client.post("/api/itineraries/plan", json={"days": 4})
