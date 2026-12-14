@@ -77,7 +77,7 @@ def _remote_days(plan):
     n = 0
     for d in plan.get("dailyPlan") or []:
         p = d.get("place") or {}
-        if p and rules.zone(p) == "mountain":
+        if d.get("trek") or (p and rules.zone(p) == "mountain"):
             n += 1
     return n
 

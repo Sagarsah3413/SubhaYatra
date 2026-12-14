@@ -27,6 +27,8 @@ MAX_PLACES = 15         # routing is cubic in stops; keeps the public endpoint c
 MAX_IDS = 200           # raw list cap, before dedupe and lookup
 MAX_TREKS = 3
 MONSOON_MONTHS = (6, 7, 8, 9)
+LUXURY_TREK_REGIONS = ("Khumbu", "Annapurna")   # trails with real comfort lodges
+LUXURY_MAX_ALT = 4000
 SKIP_NAME_WORDS = ("lesser", "tiny", "spots", "small shrine")
 
 FALLBACK_ACTIVITIES = {
@@ -230,7 +232,8 @@ def _stages(tid, extra_acc):
     stages = list(treks.TREKS[tid]["stages"])
     if extra_acc:
         acc = [i for i, s in enumerate(stages) if s["kind"] == "acclimatise"]
-        i = acc[0] if acc else max(range(len(stages)), key=lambda k: stages[k]["alt"])
+        pool = acc or range(len(stages))
+        i = max(pool, key=lambda k: stages[k]["alt"])
         s = stages[i]
         stages.insert(i + 1, {"village": s["village"], "alt": s["alt"], "hours": 3, "kind": "acclimatise",
                               "note": "Extra rest day for a relaxed pace: short hike higher, sleep low."})
@@ -461,8 +464,19 @@ def _fit(start, route, inp, warnings):
 
 # ── Costs ─────────────────────────────────────────────────────────────────
 
+def _stay_tier(spec, tier):
+    """Comfort lodges exist only low on the Everest and Annapurna trails; elsewhere
+    a luxury trip sleeps in the best ordinary teahouse."""
+    trek, alt = spec["trek"], spec["alt"]
+    if tier != "luxury" or not trek or alt is None:
+        return tier
+    region = treks.TREKS[trek["id"]]["region"]
+    return tier if region in LUXURY_TREK_REGIONS and alt < LUXURY_MAX_ALT else "mid"
+
+
 def _stay(spec, tier):
     p, alt = spec["place"], spec["alt"]
+    tier = _stay_tier(spec, tier)
     if alt is not None:
         band = next(b for b in ref.TEAHOUSE if alt <= b["max_alt"])
         lux = tier == "luxury" and "luxury" in band["room"]
@@ -494,6 +508,7 @@ class _Costs:
     def __init__(self, inp, guided):
         self.inp, self.guided = inp, guided
         self.sources, self.low = {"fx_nrb"}, False
+        self.lux_fallback = set()
 
     def _use(self, source_id, confidence=None):
         self.sources.add(source_id)
@@ -503,12 +518,22 @@ class _Costs:
     def day(self, spec):
         tier, group, n = self.inp["tier"], self.inp["group"], self.inp["travellers"]
         p, alt = spec["place"], spec["alt"]
-        zone_src = ref.LODGING_SOURCE[pricing.zone(p)]
-        for s in (ref.TEAHOUSE_SOURCES if alt is not None else (zone_src,)):
-            self._use(s)
-        stay = pricing.stay(p, tier, n, alt) if spec["stay"] else (0, 0)
+        zone = pricing.zone(p)
+        if alt is not None:
+            for s in ref.TEAHOUSE_SOURCES:
+                self._use(s)
+        else:
+            self._use(ref.LODGING_SOURCE[zone])
+            self._use(ref.FOOD_SOURCE[zone])
+        stay_tier = _stay_tier(spec, tier)
+        if stay_tier != tier and spec["stay"]:
+            self.lux_fallback.add(spec["trek"]["name"])
+        stay = pricing.stay(p, stay_tier, n, alt) if spec["stay"] else (0, 0)
         food = pricing.food(p, tier, alt)
-        local = pricing.local(p, tier) if spec["local"] else (0, 0)
+        local = (0, 0)
+        if spec["local"]:
+            local = pricing.local(p, tier)
+            self._use(ref.LOCAL_SOURCE[zone])
         transport = (0, 0)
         for part in _parts(spec["transfer"]):
             f = pricing.fare(part, group, tier, n)
@@ -615,6 +640,9 @@ def build_plan(req):
         })
 
     # Warnings
+    for name in sorted(costs.lux_fallback):
+        warnings.append(f"{name}: there are no luxury lodges on most of this trail, so trek nights "
+                        "are priced as the best ordinary teahouses.")
     for p in route:
         if rules.in_season(p, month) is False:
             best = ", ".join(MONTHS[m] for m in p["season_months"])

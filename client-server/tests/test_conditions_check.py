@@ -190,6 +190,20 @@ class FlightAndWeatherTests(unittest.TestCase):
         self.assertEqual(r["legs"][0]["flight"]["level"], "high")
         self.assertEqual(r["legs"][0]["verdict"], "caution")
 
+    def test_trek_flight_via_manthali_checks_lukla_and_road(self):
+        from app.planner import engine
+        day = date(2026, 12, 15)
+        ebc = engine.build_plan({"place_ids": [1], "days": 14, "month": 10})
+        lukla = {"lat": 27.69, "lon": 86.73, "hours": _hours(day, cloud_low=90)}
+        r = check([], start=day, snapshots=[lukla], p=ebc)
+        first = r["legs"][0]
+        self.assertIn("Manthali", first["mode"])
+        self.assertEqual(first["flight"]["level"], "high")
+        self.assertEqual(first["flight"]["airstrip"], "Lukla")
+        self.assertNotEqual(first["verdict"], "clear")  # road part checked (fresh data, no alerts -> clear) + flight high
+        exit_leg = next(l for l in r["legs"] if l["to"] == "Kathmandu")
+        self.assertIsNotNone(exit_leg)
+
     def test_check_without_forecast_window_reports_forecast_from(self):
         r = check([], start=date(2027, 1, 20))
         self.assertEqual(r["forecast_from"], date(2027, 1, 14))

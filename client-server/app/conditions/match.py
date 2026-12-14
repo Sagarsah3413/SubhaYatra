@@ -179,7 +179,10 @@ def check_plan(plan, start_date, now, alerts=None, snapshots=None, last_run=_UNS
             continue
         when = start_date + timedelta(days=(day or 1) - 1) if start_date else None
         mode = (t.get("mode") or "").lower()
-        is_flight = "flight" in mode
+        has_flight = "flight" in mode
+        parts = [x for x in (t.get("legs") or []) if isinstance(x, dict)]
+        road_parts = [x for x in parts if "flight" not in (x.get("mode") or "").lower()]
+        is_flight = has_flight and not road_parts
         leg = {"day": day, "date": when.isoformat() if when else None, "from": t.get("from"),
                "to": t.get("to"), "mode": t.get("mode"), "verdict": "clear", "alerts": [],
                "weather": None, "flight": None}
@@ -210,7 +213,8 @@ def check_plan(plan, start_date, now, alerts=None, snapshots=None, last_run=_UNS
                                   "max_gust_kmh": max((h.get("gust_kmh") or 0) for h in hours)}
                 if rain > RAIN_MM_DAY:
                     leg["verdict"] = _worst(leg["verdict"], "caution")
-            strip = flight.airstrip_in(mode) if is_flight else None
+            where = " ".join([mode, str(t.get("to") or ""), str(t.get("from") or "")])
+            strip = flight.airstrip_in(where) if has_flight else None
             if strip:
                 fsnap = _nearest_snapshot(*strip[1], snapshots, radius_km=30)
                 fhours = _day_hours(fsnap, when)
