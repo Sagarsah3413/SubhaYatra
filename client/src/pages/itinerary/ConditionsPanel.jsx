@@ -1,14 +1,15 @@
 import React from 'react';
-import { FaRoad, FaExclamationTriangle, FaCheckCircle, FaSpinner, FaExternalLinkAlt } from 'react-icons/fa';
+import { FaRoad, FaExclamationTriangle, FaCheckCircle, FaQuestionCircle, FaSpinner, FaExternalLinkAlt } from 'react-icons/fa';
 import { verdictCopy, ageText } from './conditions';
 
 const TONE = {
   crimson: 'border-crimson-500 bg-crimson-50 text-crimson-700 dark:bg-crimson-700/20 dark:text-crimson-100',
   amber: 'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-200',
   green: 'border-green-500 bg-white text-navy-900 dark:bg-navy-800 dark:text-white',
+  neutral: 'border-surface-400 bg-surface-50 text-navy-900 dark:bg-navy-800 dark:text-white',
 };
 
-const ICON = { crimson: FaRoad, amber: FaExclamationTriangle, green: FaCheckCircle };
+const ICON = { crimson: FaRoad, amber: FaExclamationTriangle, green: FaCheckCircle, neutral: FaQuestionCircle };
 
 const host = (url) => {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return 'source'; }
@@ -27,6 +28,7 @@ export function LegBadge({ leg }) {
     crimson: 'bg-crimson-600 text-white',
     amber: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-200',
     green: 'bg-surface-100 text-surface-600 dark:bg-navy-700 dark:text-slate-300',
+    neutral: 'border border-surface-300 text-surface-600 dark:border-navy-600 dark:text-slate-300',
   }[tone];
   return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${cls}`}>{label}</span>;
 }
@@ -100,6 +102,11 @@ export default function ConditionsPanel({ result, loading, error, onRetry }) {
         <ul className="mt-2 list-disc space-y-1 pl-5 text-[15px]">
           {result.suggestions.map((s) => <li key={s}>{s}</li>)}
         </ul>
+      ) : result.verdict === 'unknown' ? (
+        <p className="mt-1.5 text-[15px] text-surface-600 dark:text-slate-400">
+          Road reports are out of date right now, so we cannot say whether your roads are open. Check again
+          later, or ask your bus operator or hotel before you set off.
+        </p>
       ) : (
         <p className="mt-1.5 text-[15px] text-surface-600 dark:text-slate-400">
           No blockages, closures or landslides are reported on your roads right now. Conditions change fast in

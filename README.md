@@ -147,7 +147,7 @@ python -m ml.evaluate
 
 ## Deployment
 
-- **Backend:** Render, configured by `client-server/render.yaml` and `Procfile`. Run `flask db upgrade` against the production database after each deploy that adds a migration.
+- **Backend:** Render, configured by `client-server/render.yaml` and `Procfile`. The start command runs `flask db upgrade` before gunicorn, so new migrations apply on deploy. A database created before Alembic (by `create_all`) has no `alembic_version` table: stamp it once with `FLASK_APP=app.app:create_app flask db stamp 0eb113a88895`, then run `flask db upgrade`. `maintenance/migrate_to_postgres.py` stamps the copies it makes, so the Neon copy needs only the upgrade.
 - **Frontend:** Vercel, configured by `client/vercel.json` with SPA rewrites.
 - Set `VITE_API_URL` on the frontend and `CORS_ORIGINS` on the backend to point at each other.
 

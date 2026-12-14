@@ -2,7 +2,8 @@
 
 Verdict policy (docs/superpowers/specs/2026-12-14-trip-companion-design.md):
 - blocked: a news `blocked` alert with confidence >= 0.6, at most 48 h old, on the
-  leg, not cleared by a later `resumed` for the same section.
+  leg, not cleared by a later `resumed` within 5 km (a same-time report from another
+  article makes it `caution`: the order is unknown).
 - caution: `one_way`; `timed_closure` (a daily closure window); `blocked` below 0.6 ("unconfirmed") or older than 48 h; a BIPAD
   landslide/flood within 5 km in the last 72 h; > 20 mm rain on the travel day;
   high mountain-flight risk.
@@ -25,7 +26,11 @@ FORECAST_DAYS = 7          # today .. today + 6
 WEATHER_RADIUS_KM = 60
 ROAD_STATUSES = {"blocked", "one_way", "timed_closure"}
 HAZARDS = {"landslide", "flood"}
-RANK = {"clear": 0, "caution": 1, "blocked": 2}
+RANK = {"clear": 0, "unknown": 1, "caution": 2, "blocked": 3}
+# Road data older than this (or never fetched) cannot vouch for a clear road: the leg is "unknown".
+STALE_AFTER = timedelta(hours=12)
+ROAD_SOURCES = ("bipad", "news_ktp", "news_ht", "news")  # "news": runs logged before the split
+_UNSET = object()
 
 
 def _worst(*verdicts):
@@ -38,15 +43,27 @@ def _on_leg(a, poly, highways):
     return bool(a.get("highway")) and a["highway"] in highways
 
 
+def _same_spot(resumed, a):
+    if None not in (resumed.get("lat"), resumed.get("lon"), a.get("lat"), a.get("lon")):
+        return corridors.haversine_km(resumed["lat"], resumed["lon"], a["lat"], a["lon"]) <= BUFFER_KM
+    return bool(resumed.get("highway")) and resumed["highway"] == a.get("highway")  # highway-level reopening
+
+
 def _clears(resumed, a):
-    """A later `resumed` on the same highway clears an earlier problem at the same spot."""
-    if resumed["published_at"] <= a["published_at"] or not resumed.get("highway"):
-        return False
-    if resumed["highway"] != a.get("highway"):
-        return False
-    if None in (resumed.get("lat"), a.get("lat")):
-        return True  # highway-level reopening
-    return corridors.haversine_km(resumed["lat"], resumed["lon"], a["lat"], a["lon"]) <= BUFFER_KM
+    """How a `resumed` report bears on a problem at the same spot: "clear", "conflict" or None.
+
+    A strictly later report clears it. Sentences of one article share its publish time, so
+    within one article the later sentence (higher id, stored in reading order) wins. Two
+    articles with the same time (URL-only dates) cannot be ordered: that is a conflict."""
+    if not _same_spot(resumed, a):
+        return None
+    if resumed["published_at"] > a["published_at"]:
+        return "clear"
+    if resumed["published_at"] < a["published_at"]:
+        return None
+    if resumed.get("url") == a.get("url"):
+        return "clear" if (resumed.get("id") or 0) > (a.get("id") or 0) else None
+    return "conflict"
 
 
 def _public(a, effect, **extra):
@@ -65,8 +82,10 @@ def leg_verdict(leg_poly, alerts, now, highways=()):
     for a in live:
         age = now - a["published_at"]
         if a["status"] in ROAD_STATUSES:
-            if any(_clears(r, a) for r in resumed):
+            outcomes = {_clears(r, a) for r in resumed}
+            if "clear" in outcomes:
                 continue
+            conflict = "conflict" in outcomes
             if a["status"] in ("one_way", "timed_closure"):
                 effect = "caution"
                 note = "one-way traffic" if a["status"] == "one_way" else "timed closure: plan around the hours"
@@ -74,8 +93,9 @@ def leg_verdict(leg_poly, alerts, now, highways=()):
             else:
                 unconfirmed = a["confidence"] < CONFIRMED
                 old = age > NEWS_MAX_AGE
-                effect = "caution" if unconfirmed or old else "blocked"
-                note = "unconfirmed report" if unconfirmed else "report older than 48 h" if old else "road blocked"
+                effect = "caution" if unconfirmed or old or conflict else "blocked"
+                note = ("unconfirmed report" if unconfirmed else "report older than 48 h" if old
+                        else "conflicting reports: blocked and reopened" if conflict else "road blocked")
                 shown.append(_public(a, effect, unconfirmed=unconfirmed, note=note))
         elif a["status"] in HAZARDS and a["source"] == "bipad":
             if age > BIPAD_MAX_AGE:
@@ -143,12 +163,14 @@ def _suggest(day, t, leg):
     return out
 
 
-def check_plan(plan, start_date, now, alerts=None, snapshots=None, last_run=None):
-    if alerts is None or snapshots is None or last_run is None:
+def check_plan(plan, start_date, now, alerts=None, snapshots=None, last_run=_UNSET):
+    """`last_run` is the last successful road-source run (None: never). Omitted args load from the DB."""
+    if alerts is None or snapshots is None or last_run is _UNSET:
         db_alerts, db_snaps, db_last = load_state(now)
         alerts = db_alerts if alerts is None else alerts
         snapshots = db_snaps if snapshots is None else snapshots
-        last_run = db_last if last_run is None else last_run
+        last_run = db_last if last_run is _UNSET else last_run
+    stale = last_run is None or now - last_run > STALE_AFTER
     today = now.date()
     horizon = today + timedelta(days=FORECAST_DAYS - 1)
     legs, suggestions, beyond, within = [], [], [], False
@@ -170,6 +192,8 @@ def check_plan(plan, start_date, now, alerts=None, snapshots=None, last_run=None
             road = leg_verdict(poly, alerts, now, highways=names)
             leg["alerts"] = road["alerts"]
             leg["verdict"] = road["verdict"]
+            if stale and leg["verdict"] == "clear":
+                leg["verdict"] = "unknown"
             if when and when > today + timedelta(days=7) and leg["verdict"] == "blocked":
                 leg["verdict"] = "caution"
                 for x in leg["alerts"]:
@@ -203,6 +227,7 @@ def check_plan(plan, start_date, now, alerts=None, snapshots=None, last_run=None
         "legs": legs,
         "suggestions": suggestions,
         "data_age_minutes": int((now - last_run).total_seconds() // 60) if last_run else None,
+        "data_stale": stale,
         "forecast_from": (min(beyond) - timedelta(days=FORECAST_DAYS - 1)) if beyond else None,
         "forecast_partial": bool(beyond) and within,
     }
@@ -222,6 +247,7 @@ def load_state(now):
             snaps.append({"lat": s.lat, "lon": s.lon, "hours": weather.parse(json.loads(s.payload))["hours"]})
         except (ValueError, TypeError, KeyError):
             continue
-    last = SourceRun.query.filter(SourceRun.error.is_(None), SourceRun.finished_at.isnot(None)) \
+    last = SourceRun.query.filter(SourceRun.source.in_(ROAD_SOURCES), SourceRun.error.is_(None),
+                                  SourceRun.finished_at.isnot(None)) \
         .order_by(SourceRun.finished_at.desc()).first()
     return alerts, snaps, last.finished_at if last else None

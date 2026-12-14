@@ -4,6 +4,8 @@ const COPY = {
   blocked: { label: 'Road blocked', tone: 'crimson' },
   caution: { label: 'Check before you go', tone: 'amber' },
   clear: { label: 'No problems reported', tone: 'green' },
+  // Road reports are missing or out of date, so silence does not mean the road is open.
+  unknown: { label: 'Road status unknown', tone: 'neutral' },
 };
 
 /** { [day]: leg } for quick lookup from a day card. */
@@ -13,7 +15,7 @@ export const legsByDay = (result) => {
   return out;
 };
 
-export const verdictCopy = (verdict) => COPY[verdict] || COPY.clear;
+export const verdictCopy = (verdict) => COPY[verdict] || COPY.unknown;
 
 export const ageText = (minutes) => {
   if (minutes === null || minutes === undefined) return 'Live data has not been fetched yet';

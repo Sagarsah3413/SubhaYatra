@@ -24,7 +24,9 @@ describe('conditions helpers', () => {
     expect(verdictCopy('blocked').label).toBe('Road blocked');
     expect(verdictCopy('caution').label).toBe('Check before you go');
     expect(verdictCopy('clear').label).toBe('No problems reported');
-    expect(verdictCopy('weird').label).toBe('No problems reported');
+    expect(verdictCopy('unknown').label).toBe('Road status unknown');
+    expect(verdictCopy('unknown').tone).toBe('neutral');
+    expect(verdictCopy('weird').label).toBe('Road status unknown');
   });
 
   it('describes data age', () => {

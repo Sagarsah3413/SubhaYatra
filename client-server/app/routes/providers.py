@@ -12,14 +12,14 @@ import re
 import threading
 import time
 from collections import defaultdict, deque
-from datetime import date
+from datetime import datetime
 
 from flask import Blueprint, jsonify, request
 from sqlalchemy.exc import IntegrityError
 
 from ..auth import admin_required, clerk_user_required
 from ..database import db
-from ..models import Provider, Referral
+from ..models import Itinerary, Provider, Referral
 
 providers_bp = Blueprint("providers", __name__)
 
@@ -41,8 +41,7 @@ def reset_rate_limit():
 
 
 def _client_ip():
-    route = request.access_route
-    return route[0] if route else (request.remote_addr or "")
+    return request.remote_addr or ""  # ProxyFix (app.py) resolves trusted X-Forwarded-For hops
 
 
 def _ip_hash():
@@ -141,7 +140,9 @@ def contact(pid):
     body = request.get_json(silent=True) or {}
     token = body.get("trip_token") if isinstance(body, dict) else None
     token = token[:64] if isinstance(token, str) and re.match(r"^[A-Za-z0-9_-]{1,64}$", token) else ""
-    today = date.today()
+    if token and not Itinerary.query.filter_by(share_token=token).first():
+        token = ""  # only real trips count, so made-up tokens cannot inflate referrals
+    today = datetime.utcnow().date()
     exists = Referral.query.filter_by(provider_id=pid, trip_token=token, ip_hash=ip_hash, day=today).first()
     if not exists:
         try:

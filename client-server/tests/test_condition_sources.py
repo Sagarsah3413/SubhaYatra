@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import unittest
+import unittest.mock
 from datetime import datetime
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -36,6 +37,50 @@ class BipadTests(unittest.TestCase):
 
     def test_parse_skips_incidents_without_point(self):
         self.assertEqual(bipad.parse({"results": [{"id": 1, "point": None, "incidentOn": "2026-12-13T00:00:00+05:45"}]}), [])
+
+
+class FakeResponse:
+    def __init__(self, text):
+        self.text = text
+
+
+class NewsFetchTests(unittest.TestCase):
+    """One listing per source; a broken article is skipped, a changed listing is an error."""
+
+    def _get(self, broken=()):
+        listing, page = fixture("ht_nepal.html"), fixture("ht_article.html")
+
+        def get(url, *a, **k):
+            if url == "https://thehimalayantimes.com/nepal":
+                return FakeResponse(listing)
+            if url in broken:
+                raise RuntimeError("404 for " + url)
+            return FakeResponse(page)
+        return get
+
+    def test_fetch_skips_a_broken_article(self):
+        links = news.article_links(fixture("ht_nepal.html"), "https://thehimalayantimes.com")[:3]
+        self.assertEqual(len(links), 3)
+        with unittest.mock.patch.object(news, "get", side_effect=self._get(broken={links[0]})):
+            arts = news.fetch("ht", max_articles=3)
+        self.assertEqual([a["url"] for a in arts], links[1:])
+
+    def test_fetch_raises_when_every_article_fails(self):
+        links = news.article_links(fixture("ht_nepal.html"), "https://thehimalayantimes.com")[:2]
+        with unittest.mock.patch.object(news, "get", side_effect=self._get(broken=set(links))):
+            with self.assertRaises(news.SourceError):
+                news.fetch("ht", max_articles=2)
+
+    def test_fetch_raises_when_listing_has_no_article_links(self):
+        html = "<html><body><a href='/about'>About</a><a href='/privacy'>Privacy</a></body></html>"
+        with unittest.mock.patch.object(news, "get", return_value=FakeResponse(html)):
+            with self.assertRaises(news.SourceError):
+                news.fetch("ktp")
+
+    def test_quiet_day_with_no_road_stories_is_not_an_error(self):
+        html = "<html><body><a href='/national/2026/12/14/budget-session-begins'>Budget</a></body></html>"
+        with unittest.mock.patch.object(news, "get", return_value=FakeResponse(html)):
+            self.assertEqual(news.fetch("ktp"), [])
 
 
 class NewsTests(unittest.TestCase):
