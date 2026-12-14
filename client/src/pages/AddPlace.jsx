@@ -330,9 +330,9 @@ export default function AddPlace() {
       xhr.onerror = () => {
         setSubmitting(false);
         setProgress(0);
-        const errorMsg = "❌ Network error. Please check if the backend server is running at http://localhost:8000";
+        const errorMsg = "Couldn't reach SubhaYatra. Check your connection and submit again.";
         setMessage(errorMsg);
-        showToast('error', 'Network error. Backend server may not be running.');
+        showToast('error', "Couldn't reach SubhaYatra. Check your connection.");
         console.error("Network error - backend may not be running");
       };
       
@@ -435,8 +435,8 @@ export default function AddPlace() {
                     <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
                   </svg>
                   <div>
-                    <p className="text-sm font-semibold text-rose-800">Backend Server Not Running</p>
-                    <p className="text-xs text-rose-700 mt-1">Please start the backend server at <code className="bg-rose-200 px-1 rounded">http://localhost:8000</code> before submitting.</p>
+                    <p className="text-sm font-semibold text-rose-800">Can't reach SubhaYatra</p>
+                    <p className="text-xs text-rose-700 mt-1">Your place could not be sent. Check your connection, then submit again.</p>
                   </div>
                 </div>
               </div>
