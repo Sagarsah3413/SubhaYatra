@@ -423,6 +423,9 @@ class Itinerary(TimestampMixin, db.Model):
     end_date     = db.Column(db.DateTime,    nullable=True)
     is_public    = db.Column(db.Boolean,     default=False)
     total_budget = db.Column(db.String(50),  nullable=True)
+    # Full planner response (JSON text) and the unguessable token for /trip/<token>.
+    plan_json    = db.Column(db.Text,        nullable=True)
+    share_token  = db.Column(db.String(32),  nullable=True, unique=True)
     items        = db.relationship('ItineraryItem', backref='itinerary',
                                    lazy=True, cascade='all, delete-orphan')
 

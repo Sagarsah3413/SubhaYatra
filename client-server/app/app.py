@@ -7,7 +7,9 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 from dotenv import load_dotenv
 
-from .database import database_uri, engine_options
+from flask_migrate import Migrate
+
+from .database import database_uri, db, engine_options
 
 # Load .env from client-server/
 load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
@@ -39,6 +41,8 @@ def create_app():
     # ── Init DB (creates all tables) ──────────────────────────────────────────
     from .database import init_db
     init_db(app)
+    # Schema changes ship as Alembic migrations (flask db upgrade); see migrations/.
+    Migrate(app, db, directory=os.path.join(os.path.dirname(__file__), '..', 'migrations'))
 
     # ── Register blueprints ───────────────────────────────────────────────────
     from .routes.users        import users_bp

@@ -1,0 +1,7 @@
+"""Test package. Every suite runs against the local SQLite file, never a real
+DATABASE_URL (e.g. Neon) from .env: load_dotenv does not override variables that
+are already set, and a blank DATABASE_URL selects SQLite."""
+
+import os
+
+os.environ["DATABASE_URL"] = ""
