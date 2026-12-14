@@ -1,10 +1,10 @@
 """
 Destination data normalization (read-only, reproducible).
 
-Reads the ORIGINAL seed CSV without modifying it, applies the human-approved mappings from
-DATA_REVIEW_WORKSHEET.md / DATA_READINESS_REPORT.md, and writes a SEPARATE derived dataset plus a
-NORMALIZATION_REPORT.md. It does NOT touch the application UI, API, DB schema, recommender, or the
-source CSV.
+Reads the ORIGINAL seed CSV without modifying it, applies the human-approved mappings encoded
+below (reviewed in the former DATA_REVIEW_WORKSHEET.md, see git history), and writes a SEPARATE
+derived dataset plus a generated datasets/derived/NORMALIZATION_REPORT.md (not committed). It does
+NOT touch the application UI, API, DB schema, recommender, or the source CSV.
 
 Scope (intentionally limited):
   - season  -> season_months (int set 1..12) + status + preserved note
@@ -38,7 +38,7 @@ SOURCE_CSV = os.path.join(CLIENT_SERVER, "datasets", "dataset_with_all_image_pat
 OUT_DIR = os.path.join(CLIENT_SERVER, "datasets", "derived")
 OUT_JSON = os.path.join(OUT_DIR, "destination_facets.json")
 OUT_CSV = os.path.join(OUT_DIR, "destination_facets.csv")
-REPORT_MD = os.path.join(REPO_ROOT, "NORMALIZATION_REPORT.md")
+REPORT_MD = os.path.join(OUT_DIR, "NORMALIZATION_REPORT.md")
 
 NEPAL_BOUNDS = (26.3, 30.5, 80.0, 88.3)  # lat_min, lat_max, lon_min, lon_max
 
@@ -569,7 +569,7 @@ def _write_report(total_in, total_out, preserved, unique_ids, cov, access_dist,
     lines.append("## Outputs\n")
     lines.append("- `client-server/datasets/derived/destination_facets.json`")
     lines.append("- `client-server/datasets/derived/destination_facets.csv`")
-    lines.append("- This report: `NORMALIZATION_REPORT.md`\n")
+    lines.append("- This report: `client-server/datasets/derived/NORMALIZATION_REPORT.md`\n")
     lines.append("Rerunning the script is safe and idempotent: it reads the same source, overwrites "
                  "only these derived files, and never alters source data or creates duplicates.\n")
 

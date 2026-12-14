@@ -1,715 +1,106 @@
-# 🏔️ Tourism Recommendation System - Project Structure
+# SubhaYatra
 
-Complete documentation of the client (frontend) and client-server (backend) architecture.
+A season-aware trip planner for Nepal. Pick the month you travel and SubhaYatra shows where is good to go, how hard each place is, how you get there and what permits you need, then helps you plan the trip day by day.
 
----
+## What's in it
 
-## 📋 Table of Contents
+| Area | Where |
+|---|---|
+| Home: season hero, "Good to go in {month}", access modes | `client/src/App.jsx`, `client/src/components/home/` |
+| Explorer: filter 1,057 places by month, difficulty, province and access | `/explore`, `client/src/pages/explorer/` |
+| Province guide: places, season chart and access mix per province | `/provinces`, `client/src/pages/ExploreNepal.jsx` |
+| Place pages, similar places, reviews | `client/src/pages/PlaceDetailView.jsx` |
+| Day-by-day itinerary, saved per signed-in user | `/itinerary`, `client/src/pages/itinerary/` |
+| Hotels and restaurants, global search | `client/src/pages/SearchResultPageNew.jsx` |
+| AI travel assistant (Cohere, proxied by the backend) with chat history | `/chat`, `client/src/pages/ChatPage.jsx` |
+| Festivals and Nepali calendar (header), saved places, admin dashboard | `client/src/components/header/`, `/wishlist`, `/admin/dashboard` |
 
-1. [Project Overview](#project-overview)
-2. [Client (Frontend)](#client-frontend)
-3. [Client-Server (Backend)](#client-server-backend)
-4. [Database Structure](#database-structure)
-5. [API Endpoints](#api-endpoints)
-6. [Setup & Installation](#setup--installation)
-7. [Environment Variables](#environment-variables)
+**Stack:**
+- **Frontend:** React 19, Vite 7, Tailwind CSS 4 (design tokens in `client/src/index.css`), React Router 7, Clerk, Leaflet.
+- **Backend:** Flask, SQLAlchemy and SQLite (`client-server/tourism.db`).
 
----
+## Run it locally
 
-## 🎯 Project Overview
-
-**Project Name:** SubhaYatra - Tourism Recommendation System for Nepal
-
-**Tech Stack:**
-- **Frontend:** React.js + Vite + TailwindCSS
-- **Backend:** Python Flask + SQLAlchemy
-- **Database:** SQLite
-- **Authentication:** Clerk
-- **Email:** Gmail SMTP
-- **Maps:** Leaflet (OpenStreetMap)
-
-**Purpose:** An AI-powered tourism recommendation platform for Nepal featuring personalized travel suggestions, itinerary planning, place discovery, and comprehensive travel information.
-
----
-
-## 🎨 Client (Frontend)
-
-**Location:** `client/`
-
-**Port:** `http://localhost:5173`
-
-### 📁 Directory Structure
-
-```
-client/
-├── public/                    # Static assets
-│   ├── Team/                 # Team member photos
-│   └── IMG_8851.MP4          # Video assets
-├── src/
-│   ├── assets/               # Images and media
-│   │   ├── festivals/        # Festival SVG icons
-│   │   ├── months/           # Month SVG icons
-│   │   ├── Fspots/          # Famous spots images
-│   │   ├── Nature/          # Nature places images
-│   │   └── team/            # Team photos
-│   ├── components/          # Reusable components
-│   │   ├── header/          # Header & Navigation
-│   │   │   ├── Header.jsx   # Main header with search, features
-│   │   │   ├── NepaliCalendar.jsx
-│   │   │   └── Sidebar.jsx  # Mobile sidebar menu
-│   │   ├── footer/          # Footer component
-│   │   ├── AIInsights.jsx   # AI recommendations
-│   │   ├── CategoryFilter.jsx
-│   │   ├── ChartComponent.jsx
-│   │   ├── ChatInput.jsx    # Chat interface
-│   │   ├── ChatMessage.jsx
-│   │   ├── ChatWindow.jsx
-│   │   ├── FestivalImage.jsx
-│   │   ├── HotelSection.jsx
-│   │   ├── ImageGallery.jsx
-│   │   ├── RestaurantSection.jsx
-│   │   └── SearchDropdownList.jsx
-│   ├── contexts/            # React contexts
-│   │   └── ThemeContext.jsx # Dark/Light mode
-│   ├── pages/               # Main pages
-│   │   ├── admin/           # Admin panel
-│   │   │   ├── Dashboard.jsx
-│   │   │   └── Login.jsx
-│   │   ├── AllNatureDetail.jsx      # Nature places listing
-│   │   ├── AllPlacesDetail.jsx      # All places listing
-│   │   ├── AllSpotsDetail.jsx       # Famous spots listing
-│   │   ├── Contact.jsx              # Contact page with map
-│   │   ├── ExploreNepal.jsx         # Province exploration
-│   │   ├── ExploreSection.jsx       # Explore section
-│   │   ├── FamousSpots.jsx          # Famous tourist spots
-│   │   ├── Gallery.jsx              # Image gallery
-│   │   ├── Home.jsx                 # Homepage
-│   │   ├── Itinerary.jsx            # Trip planning
-│   │   ├── NaturePlaces.jsx         # Nature destinations
-│   │   ├── NewsletterArchive.jsx    # Newsletter archive
-│   │   ├── PlaceDetailView.jsx      # Individual place details
-│   │   ├── RecommendationPage.jsx   # Recommendation form
-│   │   ├── RecommendationResults.jsx # Recommendation results
-│   │   ├── SearchResultPageNew.jsx  # Search results
-│   │   └── Wishlist.jsx             # User wishlist
-│   ├── services/            # API service layer
-│   │   ├── recommendationService.js
-│   │   └── wishlistService.js
-│   ├── App.jsx              # Main app component
-│   ├── App.css              # App styles
-│   ├── index.css            # Global styles
-│   └── main.jsx             # Entry point
-├── .env                     # Environment variables
-├── package.json             # Dependencies
-├── vite.config.js           # Vite configuration
-└── tailwind.config.js       # TailwindCSS config
-```
-
-### 🎯 Key Features
-
-#### 1. **Homepage**
-- Hero section with video background
-- Famous tourist spots carousel
-- Nature places showcase
-- Explore Nepal by provinces
-- Newsletter subscription
-
-#### 2. **Search & Discovery**
-- Global search with modal interface
-- Category filters (Places, Hotels, Restaurants)
-- Advanced filtering options
-- Real-time search results
-
-#### 3. **Recommendation System**
-- AI-powered personalized recommendations
-- User preference form (age, travelers, duration, trip type)
-- Travel month selection
-- Customized place suggestions
-
-#### 4. **Place Details**
-- Comprehensive place information
-- Image galleries
-- Nearby hotels and restaurants
-- User reviews and ratings
-- "Plan Your Visit" integration
-
-#### 5. **Itinerary Planning**
-- Multi-day trip planning
-- Destination selection
-- Activity scheduling
-- Budget estimation
-- Downloadable itinerary
-
-#### 6. **User Features**
-- Wishlist management
-- User authentication (Clerk)
-- Profile management
-- Review submission
-
-#### 7. **Admin Panel**
-- Secure login (JWT authentication)
-- Dashboard analytics
-- Content management
-- User management
-
-#### 8. **Contact Page**
-- Contact form with email integration
-- Interactive map (Leaflet/OpenStreetMap)
-- Office information
-- FAQs section
-
-### 🎨 Design Features
-
-- **Dark/Light Mode:** Full theme switching support
-- **Responsive Design:** Mobile-first approach
-- **Animations:** Smooth transitions and hover effects
-- **Icons:** React Icons library
-- **Maps:** Leaflet with CartoDB tiles
-- **Internationalization:** Multi-language support ready
-
-### 📦 Key Dependencies
-
-```json
-{
-  "react": "^18.x",
-  "react-router-dom": "^6.x",
-  "vite": "^5.x",
-  "tailwindcss": "^3.x",
-  "@clerk/clerk-react": "Authentication",
-  "leaflet": "Maps",
-  "react-leaflet": "React map components",
-  "axios": "HTTP client",
-  "react-icons": "Icon library"
-}
-```
-
----
-
-## 🖥️ Client-Server (Backend)
-
-**Location:** `client-server/`
-
-**Port:** `http://localhost:8000`
-
-### 📁 Directory Structure
-
-```
-client-server/
-├── app/                      # Main application
-│   ├── routes/              # API route handlers
-│   │   ├── admin.py         # Admin authentication & dashboard
-│   │   ├── chat_routes.py   # AI chatbot
-│   │   ├── contact.py       # Contact form emails
-│   │   ├── hotels.py        # Hotel data
-│   │   ├── images.py        # Image management
-│   │   ├── places.py        # Places & events
-│   │   ├── recommendations.py # AI recommendations
-│   │   ├── restaurants.py   # Restaurant data
-│   │   ├── reviews.py       # User reviews
-│   │   ├── rooms.py         # Room management
-│   │   ├── search.py        # Search functionality
-│   │   ├── similar_places.py # Similar place recommendations
-│   │   ├── users.py         # User management
-│   │   └── wishlist.py      # Wishlist operations
-│   ├── __init__.py          # App initialization
-│   ├── app.py               # Flask app factory
-│   ├── ai.py                # AI/ML logic
-│   ├── auth.py              # JWT authentication
-│   ├── crud.py              # Database CRUD operations
-│   ├── database.py          # Database configuration
-│   ├── email_service.py     # Email sending
-│   └── models.py            # SQLAlchemy models
-├── datasets/                # Dataset files
-│   ├── events.csv
-│   ├── hotels.csv
-│   ├── places.csv
-│   └── restaurants.csv
-├── Gmail/                   # Email configuration
-│   └── setup_gmail.py
-├── maintenance/             # Utility scripts
-│   ├── create_admin.py      # Create admin users
-│   ├── load_dataset_simple.py # Load dataset
-│   ├── migrate_database.py  # Database migrations
-│   └── README.md            # Maintenance docs
-├── uploads/                 # User uploads
-│   └── reviews/            # Review images
-├── .env                     # Environment variables
-├── requirements.txt         # Python dependencies
-└── tourism.db              # SQLite database
-```
-
-### 🔧 Core Components
-
-#### 1. **Flask Application (`app.py`)**
-- App factory pattern
-- CORS configuration
-- Blueprint registration
-- Database initialization
-
-#### 2. **Database Models (`models.py`)**
-```python
-- Place          # Tourist destinations
-- Hotel          # Accommodation
-- Restaurant     # Dining options
-- Event          # Festivals & events
-- Review         # User reviews
-- Wishlist       # User wishlists
-- Recommendation # AI recommendations
-- Admin          # Admin users
-- ChatHistory    # Chat conversations
-```
-
-#### 3. **Authentication (`auth.py`)**
-- JWT token generation
-- Password hashing (bcrypt)
-- Token verification
-- Admin authentication
-
-#### 4. **Email Service (`email_service.py`)**
-- Gmail SMTP integration
-- Contact form emails
-- Newsletter emails
-- HTML email templates
-
-#### 5. **AI/ML (`ai.py`)**
-- Recommendation algorithm
-- User preference matching
-- Content-based filtering
-- Collaborative filtering
-
-### 🛣️ API Routes
-
-#### **Places**
-```
-GET    /api/places                    # Get all places
-GET    /api/places/<id>               # Get place details
-GET    /api/places/<id>/events        # Get place events
-POST   /api/places                    # Create place (admin)
-PUT    /api/places/<id>               # Update place (admin)
-DELETE /api/places/<id>               # Delete place (admin)
-```
-
-#### **Hotels**
-```
-GET    /api/hotels                    # Get all hotels
-GET    /api/hotels/<id>               # Get hotel details
-GET    /api/hotels/place/<place_id>  # Hotels by place
-```
-
-#### **Restaurants**
-```
-GET    /api/restaurants               # Get all restaurants
-GET    /api/restaurants/<id>          # Get restaurant details
-GET    /api/restaurants/place/<place_id> # Restaurants by place
-```
-
-#### **Search**
-```
-GET    /api/search?query=<term>       # Search places/hotels/restaurants
-GET    /api/search/suggestions        # Search suggestions
-```
-
-#### **Recommendations**
-```
-POST   /api/recommendations           # Get AI recommendations
-GET    /api/recommendations/<id>      # Get saved recommendation
-GET    /api/recommendations/user/<user_id> # User's recommendations
-```
-
-#### **Similar Places**
-```
-GET    /api/similar-places/<place_id> # Get similar places
-```
-
-#### **Reviews**
-```
-GET    /api/reviews/place/<place_id>  # Get place reviews
-POST   /api/reviews                   # Submit review
-PUT    /api/reviews/<id>              # Update review
-DELETE /api/reviews/<id>              # Delete review
-```
-
-#### **Wishlist**
-```
-GET    /api/wishlist/<user_id>        # Get user wishlist
-POST   /api/wishlist                  # Add to wishlist
-DELETE /api/wishlist/<id>             # Remove from wishlist
-GET    /api/wishlist/check            # Check if in wishlist
-```
-
-#### **Contact**
-```
-POST   /api/contact                   # Send contact form email
-```
-
-#### **Admin**
-```
-POST   /admin/login                   # Admin login
-GET    /admin/dashboard               # Dashboard data
-GET    /admin/places                  # Manage places
-GET    /admin/reviews                 # Manage reviews
-GET    /admin/users                   # Manage users
-```
-
-#### **Chat**
-```
-POST   /api/chat                      # Send chat message
-GET    /api/chat/history/<user_id>   # Get chat history
-```
-
-### 🔐 Authentication
-
-#### **Admin Authentication**
-- JWT-based authentication
-- Access token + Refresh token
-- Token expiry: 1 hour (access), 7 days (refresh)
-- Password hashing with bcrypt
-
-**Default Admin Credentials:**
-- Username: `admin`
-- Password: `admin123`
-
-#### **User Authentication**
-- Handled by Clerk (frontend)
-- User ID passed to backend APIs
-- No password storage in backend
-
-### 📧 Email Configuration
-
-**Service:** Gmail SMTP
-
-**Configuration:**
-```python
-SMTP_SERVER = "smtp.gmail.com"
-SMTP_PORT = 587
-EMAIL = "wanderlyroamio@gmail.com"
-```
-
-**Features:**
-- Contact form submissions
-- Newsletter subscriptions
-- HTML email templates
-- Attachment support
-
-### 🗄️ Database Schema
-
-#### **Places Table**
-```sql
-- id (INTEGER, PRIMARY KEY)
-- name (TEXT)
-- description (TEXT)
-- category (TEXT)
-- location (TEXT)
-- image_url (TEXT)
-- rating (REAL)
-- latitude (REAL)
-- longitude (REAL)
-- source (TEXT) # 'dataset' or 'user_submission'
-- status (TEXT) # 'approved' or 'pending'
-```
-
-#### **Hotels Table**
-```sql
-- id (INTEGER, PRIMARY KEY)
-- name (TEXT)
-- place_id (INTEGER, FOREIGN KEY)
-- description (TEXT)
-- price_range (TEXT)
-- rating (REAL)
-- amenities (TEXT)
-- contact (TEXT)
-```
-
-#### **Restaurants Table**
-```sql
-- id (INTEGER, PRIMARY KEY)
-- name (TEXT)
-- place_id (INTEGER, FOREIGN KEY)
-- cuisine_type (TEXT)
-- price_range (TEXT)
-- rating (REAL)
-- specialties (TEXT)
-```
-
-#### **Reviews Table**
-```sql
-- id (INTEGER, PRIMARY KEY)
-- place_id (INTEGER, FOREIGN KEY)
-- user_id (TEXT)
-- user_name (TEXT)
-- rating (INTEGER)
-- comment (TEXT)
-- images (TEXT) # JSON array
-- created_at (DATETIME)
-```
-
-#### **Recommendations Table**
-```sql
-- id (INTEGER, PRIMARY KEY)
-- user_id (TEXT)
-- name (TEXT)
-- age (INTEGER)
-- phone (TEXT)
-- travellers (INTEGER)
-- trip_duration (TEXT)
-- trip_type (TEXT) # JSON array
-- travel_month (TEXT)
-- recommended_places (TEXT) # JSON array of place IDs
-- created_at (DATETIME)
-```
-
-#### **Wishlist Table**
-```sql
-- id (INTEGER, PRIMARY KEY)
-- user_id (TEXT)
-- place_id (INTEGER, FOREIGN KEY)
-- created_at (DATETIME)
-```
-
-### 📦 Key Dependencies
-
-```txt
-Flask==3.0.0
-Flask-CORS==4.0.0
-Flask-SQLAlchemy==3.1.1
-SQLAlchemy==2.0.23
-python-dotenv==1.0.0
-PyJWT==2.8.0
-bcrypt==4.1.2
-numpy==2.0.2
-google-generativeai==0.3.1
-```
-
----
-
-## 🚀 Setup & Installation
-
-### Prerequisites
-- Node.js (v18+)
-- Python (v3.9+)
-- npm or yarn
-- pip
-
-### Frontend Setup
+You need Node 20+ and Python 3.12.
 
 ```bash
-# Navigate to client directory
+# Backend (port 8000)
+cd client-server
+cp .env.example .env          # fill in the values, see below
+python -m venv .venv
+.venv\Scripts\activate        # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+python -m app
+
+# Frontend (port 5173), in a second terminal
 cd client
-
-# Install dependencies
+cp .env.example .env
 npm install
-
-# Start development server
 npm run dev
+```
 
-# Build for production
+To create the first admin accounts, run `python maintenance/create_admin.py` from `client-server/`, then change their passwords. The script currently has its credentials written in the source; see "Known gaps and open work".
+
+### Environment variables
+
+Backend (`client-server/.env`):
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `JWT_SECRET_KEY` | yes | Signs admin tokens. The server will not start without it. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. |
+| `CLERK_PUBLISHABLE_KEY` (or `CLERK_ISSUER` / `CLERK_JWKS_URL`) | for sign-in features | Verifies Clerk session tokens sent by the frontend. |
+| `CLERK_API_KEY` | for user sync | Clerk secret key. |
+| `COHERE_API_KEY` | for the AI assistant | Stays on the server; the browser calls `POST /api/chat/cohere`. |
+| `CLOUDINARY_*` | for photo uploads | Cloud name, API key and secret. |
+| `EMAIL_USER`, `EMAIL_PASSWORD` | optional | Contact form and newsletter email. |
+| `CORS_ORIGINS` | in production | Extra allowed origins, comma-separated. |
+| `FLASK_DEBUG=1` | local only | Turns on the Werkzeug debugger. Never set it on a public server. |
+| `CLERK_AUTH_INSECURE_DEV=1` | tests only | Trusts the `X-Clerk-User-Id` header without a token. Never set it in production. |
+
+Frontend (`client/.env`):
+- `VITE_CLERK_PUBLISHABLE_KEY`: required for sign-in.
+- `VITE_API_URL`: backend URL; defaults to `http://localhost:8000`.
+- `VITE_SITE_URL`: used for canonical links.
+- `VITE_PLAUSIBLE_*`: optional, cookieless analytics.
+
+## Tests
+
+```bash
+cd client-server
+CLERK_AUTH_INSECURE_DEV=1 python -m unittest discover -s tests
+
+cd client
+npm test          # Vitest
+npm run lint
 npm run build
 ```
 
-### Backend Setup
+The backend tests use the real `tourism.db`. They create records under test-only user ids and delete them afterwards.
 
-```bash
-# Navigate to client-server directory
-cd client-server
+## Data
 
-# Install dependencies
-pip install -r requirements.txt
+- `client-server/datasets/` holds the source CSV and photos. `maintenance/seed_db.py` loads them into `tourism.db`.
+- `maintenance/normalize_destinations.py` builds `datasets/derived/destination_facets.json`. This file holds, for each place:
+  - the months it is in season;
+  - its difficulty (Easy, Moderate or Hard);
+  - its access mode (Road, Road+Hike, Trek or Fly-in) and how confident that value is;
+  - whether its coordinates are verified.
 
-# Run the server
-python -m app.app
-```
+  The Explorer, home page and province guide read only this file. Map pins appear only for verified coordinates.
+- `maintenance/fetch_web_images.py` maps places to freely licensed Wikimedia Commons photos. It writes `datasets/derived/place_images_web.json`, which is committed, and local WebP copies in `datasets/web_images/`, which are not. It skips map images. Run it with `--download-only` after a fresh clone to recreate the local copies. Credits are shown at `/photo-credits`.
 
-### Database Setup
+## Deployment
 
-```bash
-# Load initial dataset
-cd client-server/maintenance
-python load_dataset_simple.py
+- **Backend:** Render, configured by `client-server/render.yaml` and `Procfile`.
+- **Frontend:** Vercel, configured by `client/vercel.json` with SPA rewrites.
+- Set `VITE_API_URL` on the frontend and `CORS_ORIGINS` on the backend to point at each other.
 
-# Create admin user
-python create_admin.py
-```
+## Known gaps and open work
 
----
-
-## 🔑 Environment Variables
-
-### Frontend (`.env` in `client/`)
-
-```env
-# Weather API
-VITE_WEATHER_API_KEY=your_openweathermap_key
-
-# Currency API
-VITE_CURRENCY_API_KEY=your_exchangerate_key
-
-# Clerk Authentication
-VITE_CLERK_PUBLISHABLE_KEY=your_clerk_key
-
-# Note: The Cohere AI key is NOT a frontend variable.
-# It lives only on the backend (COHERE_API_KEY) and the AI chat
-# is proxied through POST /api/chat/cohere.
-
-# Social Media
-VITE_FACEBOOK_URL=https://facebook.com/roamiowanderly
-VITE_INSTAGRAM_URL=https://instagram.com/roamiowanderly
-```
-
-### Backend (`.env` in `client-server/`)
-
-```env
-# Clerk API
-CLERK_API_KEY=your_clerk_secret_key
-
-# Gmail SMTP
-GMAIL_USER=wanderlyroamio@gmail.com
-GMAIL_APP_PASSWORD=your_app_password
-
-# Cohere AI (required for the AI chat assistant "Active Mode")
-# The key stays server-side; the frontend calls POST /api/chat/cohere.
-COHERE_API_KEY=your_cohere_key
-
-# JWT Secret
-JWT_SECRET_KEY=your_secret_key
-```
-
----
-## 🎯 Key Features Summary
-
-### Frontend Features
-✅ Dark/Light theme switching
-✅ Responsive design (mobile-first)
-✅ Search with modal interface
-✅ AI-powered recommendations
-✅ Interactive maps (Leaflet)
-✅ User authentication (Clerk)
-✅ Wishlist management
-✅ Review system with images
-✅ Itinerary planning
-✅ Newsletter subscription
-✅ Multi-language support ready
-✅ Admin panel
-
-### Backend Features
-✅ RESTful API architecture
-✅ JWT authentication
-✅ Email integration (Gmail)
-✅ AI recommendation engine
-✅ Image upload handling
-✅ Database migrations
-✅ CORS enabled
-✅ Error handling
-✅ Logging system
-✅ Admin dashboard API
-✅ Search functionality
-✅ Similar places algorithm
-
----
-
-## 📊 Data Flow
-
-```
-User Request → Frontend (React)
-    ↓
-API Call (Axios)
-    ↓
-Backend (Flask) → Route Handler
-    ↓
-Database Query (SQLAlchemy)
-    ↓
-SQLite Database
-    ↓
-Response (JSON)
-    ↓
-Frontend Update (React State)
-    ↓
-UI Render
-```
-
----
-
-## 🔒 Security Features
-
-- JWT token authentication
-- Password hashing (bcrypt)
-- CORS protection
-- SQL injection prevention (SQLAlchemy ORM)
-- XSS protection
-- Input validation
-- Secure file uploads
-- Environment variable protection
-
----
-
-## 📝 Development Notes
-
-### Running Both Servers
-
-**Terminal 1 (Backend):**
-```bash
-cd client-server
-python -m app.app
-```
-
-**Terminal 2 (Frontend):**
-```bash
-cd client
-npm run dev
-```
-
-### Access Points
-- Frontend: http://localhost:5173
-- Backend API: http://localhost:8000
-- Admin Panel: http://localhost:5173/admin/login
-
----
-
-## 🐛 Troubleshooting
-
-### Common Issues
-
-**1. Module Not Found (Backend)**
-```bash
-pip install -r requirements.txt
-```
-
-**2. Database Locked**
-```bash
-# Close all connections and restart server
-```
-
-**3. CORS Errors**
-- Check backend CORS configuration
-- Verify frontend is running on port 5173
-
-**4. Email Not Sending**
-- Verify Gmail app password
-- Check .env configuration
-- Enable "Less secure app access" in Gmail
-
----
-
-## 📚 Additional Resources
-
-- [Flask Documentation](https://flask.palletsprojects.com/)
-- [React Documentation](https://react.dev/)
-- [Vite Documentation](https://vitejs.dev/)
-- [TailwindCSS Documentation](https://tailwindcss.com/)
-- [Clerk Documentation](https://clerk.com/docs)
-- [Leaflet Documentation](https://leafletjs.com/)
-
----
-
-## 👥 Team
-
-**SubhaYatra Development Team**
-
----
-
-## 📄 License
-
-All rights reserved © 2026 SubhaYatra
-
----
-
-**Last Updated:** February 11, 2026
+- **Clerk secret in history.** An old Clerk secret key is still in this repository's git history. Rotate that key in the Clerk dashboard if it has not been done, then scrub the history.
+- **Admin token storage.** Admin tokens are kept in `localStorage`. Moving them to an httpOnly cookie would protect them from XSS.
+- **Admin script credentials.** `maintenance/create_admin.py` should read admin credentials from the environment, not from the source file.
+- **Writes on page views.** A place view writes a `PlaceView` row on every read. Batch or sample this before heavy traffic.
+- **Access data.** Some access values in the facets data are wrong; for example, Rara is listed as reachable by road. Each value has a confidence field, and the UI shows "(inferred)" for low-confidence values.
+- **Not built, by design.** Budget estimates and travel-time routing are not built because there is no reliable cost or travel-time data yet. Hotel prices in the source data are mostly placeholders.
+- **Translations.** Translation coverage outside English is partial.
