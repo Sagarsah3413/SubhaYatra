@@ -12,7 +12,7 @@ import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.planner import data, engine, reference, routing, rules  # noqa: E402
+from app.planner import data, engine, pricing, reference, routing, rules, treks  # noqa: E402
 
 # Dataset ids (destination_id == Place.id).
 EVEREST = 1
@@ -201,14 +201,14 @@ class EngineTests(unittest.TestCase):
         kinds = [d["kind"] for d in plan["dailyPlan"]]
         self.assertIn("acclimatise", kinds)
         first = plan["dailyPlan"][0]["activities"][0]
-        self.assertTrue(first.startswith("Flight to Lukla"), first)
+        self.assertIn("Lukla", first)
 
     def test_plan_flyin_adds_buffer(self):
         plan = self._plan(place_ids=[JOMSOM], days=7)
         self.assertIn("buffer", [d["kind"] for d in plan["dailyPlan"]])
 
     def test_plan_trims_when_days_short(self):
-        plan = self._plan(place_ids=[POKHARA, CHITWAN, LUMBINI, EVEREST], days=4)
+        plan = self._plan(place_ids=[POKHARA, CHITWAN, LUMBINI, JOMSOM], days=4)
         self.assertEqual(len(plan["dailyPlan"]), 4)
         self.assertTrue(any("dropped" in w.lower() for w in plan["warnings"]))
         last = plan["dailyPlan"][-1]
@@ -255,6 +255,117 @@ class EngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self._plan()
 
+    # ── Treks and range costs ──────────────────────────────────────────────
+
+    def _trek_days(self, plan, tid):
+        return [d for d in plan["dailyPlan"]
+                if d.get("trek") and d["trek"]["id"] == tid and d["trek"]["stage"]]
+
+    def test_ebc_plan_has_stage_days(self):
+        plan = self._plan(place_ids=[EVEREST], days=18, month=10)
+        stage_days = self._trek_days(plan, "ebc")
+        stages = treks.TREKS["ebc"]["stages"]
+        self.assertEqual([d["trek"]["alt"] for d in stage_days], [s["alt"] for s in stages])
+        idx = [plan["dailyPlan"].index(d) for d in stage_days]
+        self.assertEqual(idx, list(range(idx[0], idx[0] + len(idx))))
+        self.assertEqual([d["trek"]["stage"] for d in stage_days], list(range(1, len(stages) + 1)))
+        subs = [s for d in plan["dailyPlan"] if d["transfer"] for s in d["transfer"]["legs"]]
+        self.assertTrue(any("Manthali" in (s["to"] or "") for s in subs))
+        self.assertEqual(len(plan["dailyPlan"]), 18)
+        self.assertEqual(plan["treks"][0]["id"], "ebc")
+
+    def test_trek_too_short_names_trek(self):
+        with self.assertRaises(ValueError) as ctx:
+            self._plan(place_ids=[EVEREST], days=6)
+        msg = str(ctx.exception)
+        self.assertIn("Everest Base Camp", msg)
+        n = int(next(w for w in msg.split() if w.isdigit()))
+        self.assertGreaterEqual(n, 14)
+
+    def _min_days(self, **kw):
+        try:
+            self._plan(days=2, **kw)
+        except ValueError as e:
+            return int(next(w for w in str(e).split() if w.isdigit()))
+        raise AssertionError("expected too-short error")
+
+    def test_relaxed_adds_acclimatisation_only_with_spare_days(self):
+        def acc(plan):
+            return sum(1 for d in plan["dailyPlan"] if d["kind"] == "acclimatise")
+        n = self._min_days(place_ids=[EVEREST])
+        self.assertEqual(acc(self._plan(place_ids=[EVEREST], days=n, pace="relaxed")),
+                         acc(self._plan(place_ids=[EVEREST], days=n)))
+        self.assertEqual(acc(self._plan(place_ids=[EVEREST], days=n + 3, pace="relaxed")),
+                         acc(self._plan(place_ids=[EVEREST], days=n + 3)) + 1)
+
+    def test_trek_by_id_without_place(self):
+        plan = self._plan(treks=["abc"], days=12)
+        self.assertTrue(self._trek_days(plan, "abc"))
+        self.assertEqual(len(plan["dailyPlan"]), 12)
+        self.assertEqual(plan["inputs"]["treks"], ["abc"])
+
+    def test_unknown_trek_rejected(self):
+        with self.assertRaises(ValueError):
+            self._plan(treks=["nope"], days=12)
+
+    def test_nepali_on_guided_trek_has_no_guide_cost(self):
+        plan = self._plan(treks=["abc"], days=12, group="nepali")
+        self.assertEqual(list(plan["costs"]["range"]["guide"]), [0, 0])
+        self.assertFalse(any("guide" in w.lower() for w in plan["warnings"]))
+
+    def test_foreign_guide_false_ignored_with_warning(self):
+        plan = self._plan(treks=["abc"], days=12, group="foreign", guide=False)
+        self.assertGreater(plan["costs"]["range"]["guide"][0], 0)
+        self.assertTrue(any("licensed guide" in w for w in plan["warnings"]))
+
+    def test_nepali_can_ask_for_guide_and_porter(self):
+        base = self._plan(treks=["abc"], days=12, group="nepali")
+        both = self._plan(treks=["abc"], days=12, group="nepali", guide=True, porter=True)
+        self.assertGreater(both["costs"]["range"]["guide"][0], base["costs"]["range"]["guide"][0])
+        self.assertIn("porter", " ".join(both["costs"]["includes"]).lower())
+
+    def test_costs_are_ranges_with_sources(self):
+        plan = self._plan(place_ids=[POKHARA, CHITWAN, EVEREST], days=20)
+        c = plan["costs"]
+        for k, (lo, hi) in c["range"].items():
+            self.assertLessEqual(lo, hi, k)
+        self.assertEqual(c["checked"], "2026-12")
+        self.assertEqual(c["usd_npr"], reference.USD_NPR)
+        self.assertTrue(c["sources"])
+        self.assertTrue(all({"id", "title", "url"} <= set(s) for s in c["sources"]))
+        self.assertEqual(c["per_person"], pricing.mid(c["range"]["per_person"]))
+        self.assertTrue(c["includes"] and c["excludes"])
+        for d in plan["dailyPlan"]:
+            self.assertEqual(set(d["cost_parts_range"]), {"stay", "food", "local", "transport", "guide"})
+            self.assertEqual(d["cost"], pricing.mid(d["cost_range"]))
+
+    def test_stay_no_longer_ranked_by_fake_price(self):
+        plan = self._plan(place_ids=[POKHARA, CHITWAN], days=7)
+        for d in plan["dailyPlan"]:
+            if d["stay"]:
+                self.assertNotIn("$", str(d["stay"].get("price", "")))
+            if d["eat"]:
+                self.assertNotIn("$", str(d["eat"].get("price", "")))
+
+    def test_monsoon_warns_named_road(self):
+        plan = self._plan(place_ids=[POKHARA], days=5, month=7)
+        self.assertTrue(any("Pokhara" in w and "monsoon" in w.lower() for w in plan["warnings"]))
+
+    def test_trek_teahouse_food_dearer_up_high(self):
+        plan = self._plan(place_ids=[EVEREST], days=16)
+        days = self._trek_days(plan, "ebc")
+        low = next(d for d in days if d["trek"]["alt"] < 3000)
+        high = max(days, key=lambda d: d["trek"]["alt"])
+        self.assertGreater(high["cost_parts_range"]["food"][0], low["cost_parts_range"]["food"][0])
+
+    def test_two_treks_in_sequence(self):
+        plan = self._plan(treks=["abc", "langtang"], days=26)
+        ids = [d["trek"]["id"] for d in plan["dailyPlan"] if d.get("trek")]
+        first = ids[0]
+        switch = ids.index(next(i for i in ids if i != first))
+        self.assertTrue(all(i == first for i in ids[:switch]))
+        self.assertEqual({p["id"] for p in plan["treks"]}, {"abc", "langtang"})
+
     def test_plan_without_month(self):
         plan = self._plan(place_ids=[CHITWAN], month=None, days=3)
         self.assertEqual(len(plan["dailyPlan"]), 3)
@@ -280,6 +391,13 @@ class PlanEndpointTests(unittest.TestCase):
         r = self.client.post("/api/itineraries/plan", data='{"place_ids": [783], "days": Infinity}',
                              content_type="application/json")
         self.assertEqual(r.status_code, 400)
+
+    def test_treks_endpoint_lists_curated(self):
+        r = self.client.get("/api/itineraries/treks")
+        self.assertEqual(r.status_code, 200)
+        items = r.get_json()
+        self.assertEqual(len(items), 10)
+        self.assertTrue(all("id" in i for i in items))
 
     def test_plan_endpoint_400_on_empty(self):
         r = self.client.post("/api/itineraries/plan", json={"days": 4})
