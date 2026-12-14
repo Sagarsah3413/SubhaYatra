@@ -102,6 +102,8 @@ export default function TripPack() {
   const { plan } = pack;
   const legs = legsByDay(pack.conditions);
   const days = plan.dailyPlan || [];
+  // Help is most needed at the remotest stop: the last route place outside the start city.
+  const helpDistrict = [...(plan.route || [])].reverse().find((p) => p.district)?.district || '';
 
   return (
     <div className="min-h-screen bg-surface-50 text-gray-900 print:bg-white dark:bg-navy-900 dark:text-white">
@@ -207,6 +209,14 @@ export default function TripPack() {
                   ))}
                 </ul>
               ) : <p className="text-[14px] text-surface-600 dark:text-slate-400">No trekking or park permits on this route.</p>}
+            </Section>
+
+            <Section title="Local help" className="print:hidden">
+              <p className="text-[14px] text-surface-700 dark:text-slate-300">Need a guide or porter on this route?</p>
+              <Link to={`/local-help?${new URLSearchParams({ trip: token, ...(helpDistrict ? { district: helpDistrict } : {}) })}`}
+                className="mt-2 inline-block text-[14px] font-semibold text-navy-600 underline-offset-2 hover:underline dark:text-navy-300">
+                Find verified guides and porters
+              </Link>
             </Section>
 
             <Section title="Cash">

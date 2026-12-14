@@ -58,6 +58,7 @@ def create_app():
     from .routes.contact      import contact_bp
     from .routes.itinerary    import itinerary_bp
     from .routes.conditions   import conditions_bp
+    from .routes.providers    import providers_bp
 
     app.register_blueprint(users_bp,           url_prefix="/api")
     app.register_blueprint(places_bp,          url_prefix="/api")
@@ -72,6 +73,7 @@ def create_app():
     app.register_blueprint(contact_bp,         url_prefix="/api")
     app.register_blueprint(itinerary_bp,       url_prefix="/api")
     app.register_blueprint(conditions_bp,      url_prefix="/api")
+    app.register_blueprint(providers_bp,       url_prefix="/api")
 
     @app.route("/")
     def index():
