@@ -180,3 +180,26 @@ def send_contact_form_email(name, email, phone, subject, travel_type, budget, me
     except Exception as e:
         print(f"❌ Failed to send contact form email: {str(e)}")
         return False
+
+
+def send_email(to, subject, body):
+    """Send a plain-text email. Returns False when SMTP is not configured or sending fails."""
+    smtp_server = os.getenv('SMTP_SERVER', 'smtp.gmail.com')
+    smtp_port = int(os.getenv('SMTP_PORT', '587'))
+    sender_email = os.getenv('SENDER_EMAIL', 'contact@subhayatra.com')
+    sender_password = os.getenv('SENDER_PASSWORD')
+    if not sender_password:
+        return False
+    msg = MIMEText(body, 'plain', 'utf-8')
+    msg['Subject'] = subject
+    msg['From'] = sender_email
+    msg['To'] = to
+    try:
+        with smtplib.SMTP(smtp_server, smtp_port, timeout=20) as server:
+            server.starttls()
+            server.login(sender_email, sender_password)
+            server.sendmail(sender_email, [to], msg.as_string())
+        return True
+    except Exception as exc:
+        print(f"send_email failed: {exc}")
+        return False

@@ -6,3 +6,4 @@ import os
 
 os.environ["DATABASE_URL"] = ""
 os.environ["CONDITIONS_AUTO_REFRESH"] = "0"  # never hit live sources from tests
+os.environ["WATCH_EMAILS"] = "0"  # refresh never emails real users from tests
