@@ -273,7 +273,7 @@ def build_plan(req):
         tcost = rules.leg_cost(transfer, tier, group) if transfer else 0
         days.append({
             "day": len(days) + 1, "place": _brief(place), "kind": kind, "title": title,
-            "transfer": transfer, "activities": acts,
+            "transfer": routing.public(transfer), "activities": acts,
             "stay": _stay(place, tier) if stay else None,
             "eat": _eat(place, len(days)),
             "cost": dc["stay"] + dc["food"] + dc["local"] + tcost,

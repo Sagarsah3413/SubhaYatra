@@ -1,35 +1,27 @@
 """Routing: transfer legs between two points and geographic stop ordering.
 
-Legs between well-known hubs come from a curated table of typical tourist-bus
-and flight times. Everything else is estimated from straight-line distance
-times a winding-road factor at Nepal's typical average road speed.
+Legs between hubs, trailheads and hill towns come from the dated reference
+tables (app/planner/reference.py): typical hours as a range, vehicle and
+fare. Everything else is estimated from straight-line distance times a
+winding-road factor, at 20 km/h in the hills and 40 km/h in the Terai.
 """
 
 import math
 
+from . import reference as ref
 from .data import HUBS
 
 ROAD_FACTOR = 1.5        # mountain roads are far longer than the straight line
-AVG_SPEED_KMH = 30       # realistic average on Nepali highways incl. stops
+AVG_SPEED_KMH = 30       # loop-cost heuristic only
+HILL_SPEED_KMH = 20      # winding hill roads, incl. stops
+TERAI_SPEED_KMH = 40     # flat Terai highways, incl. stops
+HILL_MIN_LAT = 27.8      # south of this, outside hill districts, counts as Terai
+TRAILHEAD_RADIUS_KM = 10
+AIRPORT_TIME_H = 1       # check-in and transfer added to a flight's air time
+# Months when Lukla flights leave from Manthali (Ramechhap), not Kathmandu.
+LUKLA_MANTHALI_MONTHS = {3, 4, 5, 9, 10, 11}
 HUB_RADIUS_KM = 25       # a place this close to a hub is treated as that hub
 DEFAULT_HOURS = 6        # leg with unknown coordinates
-
-# (hub, hub) -> (bus hours, flight hours or None). Typical published times.
-CURATED = {
-    ("kathmandu", "pokhara"):    (7, 0.5),
-    ("kathmandu", "chitwan"):    (5.5, 0.5),
-    ("kathmandu", "lumbini"):    (9, 0.5),
-    ("kathmandu", "biratnagar"): (11, 0.75),
-    ("kathmandu", "bhadrapur"):  (13, 1),
-    ("kathmandu", "nepalgunj"):  (13, 1),
-    ("kathmandu", "dhangadhi"):  (16, 1.25),
-    ("pokhara", "chitwan"):      (5, None),
-    ("pokhara", "lumbini"):      (7, None),
-    ("chitwan", "lumbini"):      (4, None),
-    ("lumbini", "nepalgunj"):    (7, None),
-    ("nepalgunj", "dhangadhi"):  (5, None),
-    ("biratnagar", "bhadrapur"): (3, None),
-}
 
 # Airstrips that serve fly-in destinations, by district, with the hub the
 # flight departs from.
@@ -79,10 +71,122 @@ def nearest_hub(p, radius=HUB_RADIUS_KM):
     return best
 
 
+def _flight_hours(minutes):
+    return _half(minutes / 60.0)
+
+
 def _curated(ha, hb):
+    """(road hours midpoint, flight hours or None) between two hubs, from the reference tables."""
     if not ha or not hb or ha == hb:
         return None
-    return CURATED.get((ha, hb)) or CURATED.get((hb, ha))
+    key = frozenset({ha, hb})
+    road, fl = ref.ROAD.get(key), ref.FLIGHTS.get(key)
+    if not road:
+        return None
+    return sum(road["hours"]) / 2, (_flight_hours(fl["minutes"]) if fl else None)
+
+
+def _point(key):
+    if key in HUBS:
+        return HUBS[key]
+    th = ref.TRAILHEADS[key]
+    return {"key": key, "name": th["name"], "lat": th["lat"], "lon": th["lon"]}
+
+
+def ref_key(p):
+    """Reference key for a point: its hub, or a trailhead within 10 km."""
+    hub = nearest_hub(p)
+    if hub:
+        return hub
+    if p.get("key") in ref.TRAILHEADS:
+        return p["key"]
+    if not _has_coords(p):
+        return None
+    best, best_d = None, TRAILHEAD_RADIUS_KM
+    for key, th in ref.TRAILHEADS.items():
+        d = haversine_km(p["lat"], p["lon"], th["lat"], th["lon"])
+        if d <= best_d:
+            best, best_d = key, d
+    return best
+
+
+def _base(a_key, b_key):
+    a, b = _point(a_key), _point(b_key)
+    d = _dist(a, b)
+    return {"from": a["name"], "to": b["name"], "mode": "bus / jeep", "hours": DEFAULT_HOURS,
+            "hours_range": (DEFAULT_HOURS, DEFAULT_HOURS), "km": round(d * ROAD_FACTOR) if d else None,
+            "note": "", "alt_mode": None, "alt_hours": None, "route_key": frozenset({a_key, b_key}),
+            "monsoon_risk": False, "legs": []}
+
+
+def _single(a_key, b_key):
+    """One reference segment between two keys (road preferred, flight as alternative)."""
+    key = frozenset({a_key, b_key})
+    out = _base(a_key, b_key)
+    road, fl = ref.ROAD.get(key), ref.FLIGHTS.get(key)
+    if road:
+        lo, hi = road["hours"]
+        out.update(mode=road["vehicle"], hours=_half((lo + hi) / 2), hours_range=(lo, hi),
+                   monsoon_risk=road["monsoon_risk"])
+        if fl:
+            out.update(alt_mode="flight", alt_hours=_flight_hours(fl["minutes"]))
+    elif fl:
+        h = _flight_hours(fl["minutes"]) + AIRPORT_TIME_H
+        out.update(mode="flight", hours=h, hours_range=(h, h),
+                   note="Domestic flight; arrive at the airport 1 h early. Mountain flights are often delayed by weather.")
+        out["km"] = round(out["km"] / ROAD_FACTOR) if out["km"] else None
+    else:
+        return None
+    return out
+
+
+def segment(a_key, b_key, month=None):
+    """Transfer between two reference points (hub or trailhead keys).
+
+    Kathmandu-Lukla in peak months (or with no month) goes by road to Manthali
+    and flies from there; the result then carries both parts in `legs`."""
+    if {a_key, b_key} == {"kathmandu", "lukla"} and (month is None or month in LUKLA_MANTHALI_MONTHS):
+        outbound = a_key == "kathmandu"
+        parts = ([_single("kathmandu", "manthali"), _single("manthali", "lukla")] if outbound
+                 else [_single("lukla", "manthali"), _single("manthali", "kathmandu")])
+        out = _base(a_key, b_key)
+        out.update(mode="jeep + flight via Manthali", hours=sum(p["hours"] for p in parts),
+                   hours_range=(sum(p["hours_range"][0] for p in parts), sum(p["hours_range"][1] for p in parts)),
+                   monsoon_risk=any(p["monsoon_risk"] for p in parts), legs=parts, route_key=None)
+        when = "In peak months (Mar-May, Sep-Nov)" if month else "Kathmandu or Manthali depending on season: in peak months (Mar-May, Sep-Nov)"
+        out["note"] = (f"{when} Lukla flights leave from Manthali (Ramechhap), 4-5 h by road from Kathmandu; "
+                       "jeeps leave around 02:00 for the morning flights. Flights are often delayed by weather.")
+        if not month:
+            out["note"] = out["note"].replace("Kathmandu or Manthali depending on season: in", "Kathmandu or Manthali depending on season. In")
+        return out
+    one = _single(a_key, b_key)
+    if one is None:
+        raise KeyError(f"No reference segment between {a_key} and {b_key}")
+    one["legs"] = [dict(one, legs=[])]
+    return one
+
+
+def public(leg):
+    """A leg safe to serialise as JSON: drops internal route keys, keeps everything else."""
+    if not leg:
+        return leg
+    out = {k: v for k, v in leg.items() if k != "route_key"}
+    if "hours_range" in out:
+        out["hours_range"] = list(out["hours_range"])
+    out["legs"] = [public(x) for x in leg.get("legs") or []]
+    return out
+
+
+def _terai(p):
+    from .pricing import TERAI_DISTRICTS
+    district = (p.get("district") or "").lower()
+    if district:
+        return district in TERAI_DISTRICTS
+    return p.get("lat") is not None and p["lat"] < HILL_MIN_LAT
+
+
+def _road_speed(a, b):
+    return TERAI_SPEED_KMH if _terai(a) and _terai(b) else HILL_SPEED_KMH
 
 
 def _connect(p, hub):
@@ -96,14 +200,17 @@ def _connect(p, hub):
         return (flight + 1, True) if flight else (bus, False)
     if d is None:
         return DEFAULT_HOURS, False
-    return _half(d * ROAD_FACTOR / AVG_SPEED_KMH), False
+    return _half(d * ROAD_FACTOR / _road_speed(p, HUBS[hub])), False
 
 
-def leg(a, b):
-    """Transfer from a to b: mode, hours (door to door), km, note, alternative."""
+def leg(a, b, month=None):
+    """Transfer from a to b: mode, hours (door to door), km, note, alternative.
+
+    Also: route_key (reference key for fares, or None), hours_range,
+    monsoon_risk, and legs (sub-legs for a multi-part journey)."""
     out = {"from": a.get("name"), "to": b.get("name"), "mode": "bus / jeep",
-           "hours": DEFAULT_HOURS, "km": None, "note": "",
-           "alt_mode": None, "alt_hours": None}
+           "hours": DEFAULT_HOURS, "hours_range": (DEFAULT_HOURS, DEFAULT_HOURS), "km": None, "note": "",
+           "alt_mode": None, "alt_hours": None, "route_key": None, "monsoon_risk": False, "legs": []}
 
     # Fly-in destinations: a mountain flight to/from the airstrip, connecting
     # through the strip's hub (by air where a scheduled route exists).
@@ -115,7 +222,10 @@ def leg(a, b):
         other = a if inbound else b
         conn, by_air = _connect(other, hub)
         hub_name = HUBS[hub]["name"]
-        out.update(mode=f"flight {'to' if inbound else 'from'} {name}", hours=3 + conn,
+        strip_key = name.lower()
+        if frozenset({strip_key, hub}) in ref.FLIGHTS:
+            out["route_key"] = frozenset({strip_key, hub})
+        out.update(mode=f"flight {'to' if inbound else 'from'} {name}", hours=3 + conn, hours_range=(3 + conn, 3 + conn),
                    note=f"Mountain flight between {hub_name} and {name}; morning departures, "
                         "often delayed by weather.",
                    alt_mode=None, alt_hours=None)
@@ -126,16 +236,28 @@ def leg(a, b):
         return out
 
     ha, hb = nearest_hub(a), nearest_hub(b)
-    cur = _curated(ha, hb)
+    ka, kb = ref_key(a), ref_key(b)
     d = _dist(a, b)
+    if ka and kb and ka != kb and (ha is None or hb is None):
+        try:
+            seg = segment(ka, kb, month)
+        except KeyError:
+            seg = None
+        if seg:
+            out.update({k: v for k, v in seg.items() if k not in ("from", "to")})
+            return _access(out, b)
+    cur = _curated(ha, hb)
 
     if cur:
         bus, flight = cur
-        extra = sum(_half(_dist(p, HUBS[h]) * ROAD_FACTOR / AVG_SPEED_KMH)
+        extra = sum(_half(_dist(p, HUBS[h]) * ROAD_FACTOR / _road_speed(p, HUBS[h]))
                     for p, h in ((a, ha), (b, hb))
                     if _dist(p, HUBS[h]) and _dist(p, HUBS[h]) > 5)
-        out.update(mode="tourist bus", hours=bus + extra,
-                   km=round(d * ROAD_FACTOR) if d else None,
+        road = ref.ROAD[frozenset({ha, hb})]
+        out.update(mode=road["vehicle"], hours=_half(bus + extra),
+                   hours_range=(road["hours"][0] + extra, road["hours"][1] + extra),
+                   km=round(d * ROAD_FACTOR) if d else None, route_key=frozenset({ha, hb}),
+                   monsoon_risk=road["monsoon_risk"],
                    note="Tourist buses leave around 7:00 from the main bus park.")
         if flight:
             out.update(alt_mode="flight", alt_hours=flight + extra)
@@ -144,11 +266,16 @@ def leg(a, b):
     else:
         km = d * ROAD_FACTOR
         out["km"] = round(km)
-        out["hours"] = _half(km / AVG_SPEED_KMH)
+        out["hours"] = _half(km / _road_speed(a, b))
+        out["hours_range"] = (out["hours"], _half(out["hours"] * 1.3))
         out["mode"] = "taxi" if km < 40 else ("tourist bus" if ha and hb else "bus / jeep")
         if km > 400 and HUBS.get(ha or "", {}).get("airport") and HUBS.get(hb or "", {}).get("airport"):
             out.update(alt_mode="flight", alt_hours=1)
 
+    return _access(out, b)
+
+
+def _access(out, b):
     access = b.get("access_type")
     if access == "Trek":
         out["note"] = (out["note"] + " Road ends at the trailhead; the rest is on foot.").strip()
