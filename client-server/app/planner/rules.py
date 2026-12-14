@@ -158,13 +158,18 @@ def permits_for(places, group):
     return found
 
 
+CITY_DISTRICTS = ("kathmandu", "lalitpur", "bhaktapur", "kaski", "chitwan", "rupandehi", "morang")
+
+
 def zone(place):
-    if is_high_altitude(place) or place.get("access_type") in ("Trek", "Fly-in") and place.get("key") is None:
+    """Cost zone: mountain (tea houses), city, or rural."""
+    if is_high_altitude(place):
         return "mountain"
-    if place.get("key") or place.get("category") == "Urban & Modern Attractions":
+    if place.get("key") or place.get("category") == "Urban & Modern Attractions" \
+            or place.get("district") in CITY_DISTRICTS:
         return "city"
-    if place.get("district") in ("kathmandu", "lalitpur", "bhaktapur", "kaski"):
-        return "city"
+    if place.get("access_type") in ("Trek", "Fly-in"):
+        return "mountain"
     return "rural"
 
 

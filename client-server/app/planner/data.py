@@ -30,9 +30,10 @@ HUBS = {
     "dhangadhi":  {"key": "dhangadhi",  "name": "Dhangadhi",  "lat": 28.6833, "lon": 80.6000, "airport": True},
 }
 for _h in HUBS.values():
-    _h.setdefault("access_type", "Road")
-    _h.setdefault("district", "")
-    _h.setdefault("id", None)
+    _h.update(access_type="Road", district="", id=None, province="",
+              category="Urban & Modern Attractions", season_months=[], difficulty=None,
+              description="", transportation="", activities=[], tags=[],
+              hotels=[], restaurants=[])
 
 _EMPTY = {"", "no", "none", "n/a", "na", "-"}
 
