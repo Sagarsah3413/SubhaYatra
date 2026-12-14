@@ -8,7 +8,7 @@ import itineraryService from '../services/itineraryService';
 import { API_URL } from '../config/api';
 import ConditionsPanel, { LegBadge, LegAlerts } from './itinerary/ConditionsPanel';
 import { legsByDay } from './itinerary/conditions';
-import { addDays, formatNpr } from './itinerary/itineraryEngine';
+import { addDays, costText, formatNpr, trekLine } from './itinerary/itineraryEngine';
 
 const fmtDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
   weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC',
@@ -145,7 +145,8 @@ export default function TripPack() {
           <h1 className="text-3xl font-semibold text-navy-900 dark:text-white">{pack.title}</h1>
           <p className="mt-1.5 text-[15px] text-surface-600 dark:text-slate-400">
             {[pack.start_date && `From ${fmtDate(pack.start_date)}`, `${days.length} days`,
-              plan.costs?.per_person && `about ${formatNpr(plan.costs.per_person)} per person`].filter(Boolean).join(', ')}
+              (plan.costs?.range || plan.costs?.per_person)
+                && `${costText(plan.costs.range?.per_person, plan.costs.per_person)} per person`].filter(Boolean).join(', ')}
           </p>
         </div>
 
@@ -162,6 +163,7 @@ export default function TripPack() {
                       Day {d.day}{pack.start_date ? `, ${fmtDate(addDays(pack.start_date, i))}` : ''}
                     </p>
                     <p className="text-[16px] font-semibold text-navy-900 dark:text-white">{d.title}</p>
+                    {trekLine(d) && <p className="text-[14px] font-medium text-navy-900 dark:text-slate-200">{trekLine(d)}</p>}
                     {t && (
                       <div className="mt-1 text-[14px] text-surface-700 dark:text-slate-300">
                         <p className="flex flex-wrap items-center gap-2">

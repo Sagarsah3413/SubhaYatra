@@ -98,6 +98,12 @@ class ItineraryService {
     return this.parse(response);
   }
 
+  /** The curated treks the planner lays out stage by stage. */
+  async listTreks() {
+    const response = await fetch(`${API_BASE_URL}/api/itineraries/treks`);
+    return this.parse(response);
+  }
+
   async planTrip(request) {
     const response = await fetch(`${API_BASE_URL}/api/itineraries/plan`, {
       method: 'POST',

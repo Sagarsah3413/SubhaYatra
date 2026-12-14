@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FaSearch, FaTimes, FaSpinner } from 'react-icons/fa';
 import { MONTHS, INTERESTS, START_CITIES, monthFromDate } from './itineraryEngine';
+import itineraryService from '../../services/itineraryService';
 
 const field = 'mt-1.5 w-full rounded-lg border border-surface-300 bg-white px-3 py-2.5 text-[15px] text-navy-900 focus:border-navy-500 focus:outline-none focus:ring-2 focus:ring-navy-500/30 dark:border-navy-700 dark:bg-navy-800 dark:text-white';
 const label = 'block text-[14px] font-medium text-navy-900 dark:text-slate-200';
@@ -32,7 +33,17 @@ const PAGE = 8;
 export default function PlannerForm({ form, setForm, places, loadingPlaces, onSubmit, isPlanning }) {
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAGE);
+  const [treks, setTreks] = useState([]);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const chosenTreks = form.treks || [];
+
+  useEffect(() => {
+    let alive = true;
+    itineraryService.listTreks()
+      .then((list) => alive && setTreks(Array.isArray(list) ? list : []))
+      .catch(() => alive && setTreks([]));
+    return () => { alive = false; };
+  }, []);
   const dateMonth = monthFromDate(form.startDate);
 
   const byId = useMemo(() => new Map(places.map((p) => [p.id, p])), [places]);
@@ -49,7 +60,10 @@ export default function PlannerForm({ form, setForm, places, loadingPlaces, onSu
   const toggleInterest = (v) => set('interests', form.interests.includes(v)
     ? form.interests.filter((x) => x !== v) : [...form.interests, v]);
 
-  const canPlan = form.placeIds.length > 0 || form.interests.length > 0;
+  const toggleTrek = (id) => set('treks', chosenTreks.includes(id)
+    ? chosenTreks.filter((x) => x !== id) : [...chosenTreks, id]);
+
+  const canPlan = form.placeIds.length > 0 || form.interests.length > 0 || chosenTreks.length > 0;
 
   return (
     <form
@@ -118,6 +132,29 @@ export default function PlannerForm({ form, setForm, places, loadingPlaces, onSu
           </div>
         </div>
         <p className={hint}>Park and permit fees differ for Nepali, SAARC and other foreign nationals.</p>
+
+        <div className="space-y-2">
+          <label className="flex items-start gap-3 text-[15px] text-navy-900 dark:text-slate-200">
+            <input type="checkbox" className="mt-1 h-4 w-4 accent-navy-600" checked={Boolean(form.guide)}
+              onChange={(e) => set('guide', e.target.checked)} />
+            <span>
+              Licensed guide on treks
+              <span className={`block ${hint} mt-0.5`}>
+                {form.group === 'nepali'
+                  ? 'Optional for Nepali citizens.'
+                  : 'Required for foreign and SAARC trekkers in most areas, and added there anyway. Tick to add one in the Everest region too.'}
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-3 text-[15px] text-navy-900 dark:text-slate-200">
+            <input type="checkbox" className="mt-1 h-4 w-4 accent-navy-600" checked={Boolean(form.porter)}
+              onChange={(e) => set('porter', e.target.checked)} />
+            <span>
+              Porter on treks
+              <span className={`block ${hint} mt-0.5`}>One porter for every two people carries up to about 20 kg.</span>
+            </span>
+          </label>
+        </div>
       </fieldset>
 
       {/* Places */}
@@ -140,6 +177,32 @@ export default function PlannerForm({ form, setForm, places, loadingPlaces, onSu
               </li>
             ))}
           </ul>
+        )}
+
+        {treks.length > 0 && (
+          <div>
+            <span className={label}>Classic treks</span>
+            <p className={hint}>Planned stage by stage with sleeping altitudes and rest days. Choose up to 3.</p>
+            <ul className="mt-2 grid gap-2 sm:grid-cols-2" aria-label="Classic treks">
+              {treks.map((tk) => {
+                const on = chosenTreks.includes(tk.id);
+                return (
+                  <li key={tk.id}>
+                    <button type="button" aria-pressed={on} onClick={() => toggleTrek(tk.id)}
+                      disabled={!on && chosenTreks.length >= 3}
+                      className={`flex w-full flex-col rounded-lg border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500 disabled:opacity-40 ${
+                        on ? 'border-amber-500 bg-amber-50 dark:bg-amber-500/15'
+                          : 'border-surface-300 hover:border-navy-400 dark:border-navy-700'}`}>
+                      <span className="font-medium text-navy-900 dark:text-white">{tk.name}</span>
+                      <span className="text-[13px] text-surface-600 dark:text-slate-400">
+                        {tk.days} walking days, up to {Number(tk.max_alt).toLocaleString('en-US')} m
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
 
         <div className="relative">
@@ -207,7 +270,7 @@ export default function PlannerForm({ form, setForm, places, loadingPlaces, onSu
           {isPlanning && <FaSpinner className="animate-spin" />}
           {isPlanning ? 'Planning your route…' : 'Plan my trip'}
         </button>
-        {!canPlan && <p className={hint}>Choose at least one place or one interest.</p>}
+        {!canPlan && <p className={hint}>Choose at least one place, trek or interest.</p>}
       </fieldset>
     </form>
   );

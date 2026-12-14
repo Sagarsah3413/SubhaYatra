@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildItineraryPayload, formatNpr, addDays, monthFromDate } from '../pages/itinerary/itineraryEngine';
+import { buildItineraryPayload, formatNpr, addDays, monthFromDate, planToText, trekLine } from '../pages/itinerary/itineraryEngine';
 
 const plan = {
   title: '4 days in Nepal: Kathmandu → Pokhara',
@@ -58,5 +58,24 @@ describe('helpers', () => {
   it('reads the month from an ISO date', () => {
     expect(monthFromDate('2026-07-14')).toBe(7);
     expect(monthFromDate('')).toBeNull();
+  });
+});
+
+describe('trek and cost text', () => {
+  it('describes a trek stage day', () => {
+    expect(trekLine({ trek: { stage: 2, alt: 3440, hours: 6, kind: 'walk' } }))
+      .toBe('Sleep at 3,440 m. About 6 h on foot.');
+    expect(trekLine({ trek: { stage: 3, alt: 3440, hours: 3, kind: 'acclimatise' } }))
+      .toBe('Sleep at 3,440 m. Rest day: short hike higher, back down to sleep.');
+    expect(trekLine({ trek: { stage: null, alt: 2860, hours: 6, kind: 'access' } })).toBeNull();
+    expect(trekLine({})).toBeNull();
+  });
+
+  it('copies ranges into the text version, and flags older plans', () => {
+    const base = { title: 'T', summary: 'S', dailyPlan: [], permits: [] };
+    const now = planToText({ ...base, costs: { range: { per_person: [90000, 120000], total: [180000, 240000] } } });
+    expect(now).toContain('NPR 90,000–120,000 per person');
+    const old = planToText({ ...base, costs: { per_person: 84350, total: 168700 } });
+    expect(old).toContain('older plan');
   });
 });

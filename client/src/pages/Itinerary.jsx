@@ -55,6 +55,9 @@ const Itinerary = () => {
     travellers: Math.max(1, Number(prefs?.travellers) || 1),
     placeIds: [],
     interests: [],
+    treks: [],
+    guide: false,
+    porter: false,
   }));
   const [places, setPlaces] = useState([]);
   const [loadingPlaces, setLoadingPlaces] = useState(true);
@@ -111,6 +114,10 @@ const Itinerary = () => {
     tier: f.tier,
     group: f.group,
     travellers: f.travellers,
+    treks: f.treks || [],
+    // Only an explicit yes is sent: foreigners get a guide where the law needs one anyway.
+    guide: f.guide ? true : undefined,
+    porter: Boolean(f.porter),
   });
 
   const runPlan = async (f = form) => {
@@ -129,8 +136,14 @@ const Itinerary = () => {
     }
   };
 
-  const removeStop = (id) => {
-    const next = { ...form, placeIds: (form.placeIds.length ? form.placeIds : plan.route.map((r) => r.id)).filter((x) => x !== id) };
+  const removeStop = (stop) => {
+    const base = form.placeIds.length ? form.placeIds : plan.route.filter((r) => !r.trek && r.id != null).map((r) => r.id);
+    const drop = new Set(stop.trek ? (stop.place_ids || []) : [stop.id]);
+    const next = {
+      ...form,
+      placeIds: base.filter((x) => !drop.has(x)),
+      treks: (form.treks || []).filter((t) => t !== stop.trek),
+    };
     runPlan(next);
   };
 

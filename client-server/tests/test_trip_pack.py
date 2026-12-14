@@ -20,7 +20,7 @@ OTHER = "test-pack-other"
 
 class PackingTests(unittest.TestCase):
     def test_packing_list_has_down_jacket_above_3000m_and_rain_gear_in_monsoon(self):
-        everest_july = build_plan({"days": 12, "month": 7, "start": "kathmandu", "place_ids": [1]})
+        everest_july = build_plan({"days": 14, "month": 7, "start": "kathmandu", "place_ids": [1]})
         items = " ".join(pack.packing_list(everest_july)).lower()
         self.assertIn("down jacket", items)
         self.assertIn("rain", items)
@@ -34,7 +34,7 @@ class PackingTests(unittest.TestCase):
         self.assertIn("passport", items)
 
     def test_cash_note_mentions_npr_and_atms(self):
-        p = build_plan({"days": 12, "month": 10, "start": "kathmandu", "place_ids": [1]})
+        p = build_plan({"days": 14, "month": 10, "start": "kathmandu", "place_ids": [1]})
         note = pack.cash_note(p)
         self.assertIn("NPR", note)
         self.assertIn("ATM", note)
@@ -121,3 +121,10 @@ class TripPackRouteTests(unittest.TestCase):
                             headers={"X-Clerk-User-Id": OWNER})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(self.client.get(f"/api/trips/{created['share_token']}").status_code, 200)
+
+
+class TrekPackTests(unittest.TestCase):
+    def test_trek_days_count_as_remote(self):
+        p = build_plan({"days": 16, "month": 10, "start": "kathmandu", "place_ids": [1]})
+        trek_days = sum(1 for d in p["dailyPlan"] if d.get("trek"))
+        self.assertEqual(pack._remote_days(p), trek_days)
