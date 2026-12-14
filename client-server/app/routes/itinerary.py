@@ -105,7 +105,9 @@ def plan_itinerary():
     Public: planning reads only the bundled destination dataset, never user
     data, and writes nothing. Bad input → 400 {'error': ...}.
     """
-    body = request.get_json(silent=True) or {}
+    body = request.get_json(silent=True)
+    if body is None:
+        body = {}
     try:
         return jsonify(planner.build_plan(body))
     except ValueError as exc:
