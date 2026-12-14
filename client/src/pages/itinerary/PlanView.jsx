@@ -4,7 +4,7 @@ import {
   FaSpinner, FaExclamationTriangle, FaHotel, FaUtensils, FaMountain,
 } from 'react-icons/fa';
 import { formatNpr, addDays, costText, trekLine } from './itineraryEngine';
-import { formatCheckedMonth } from '../../utils/money';
+import { formatCheckedMonth, sourceUrl } from '../../utils/money';
 import ConditionsPanel, { LegBadge, LegAlerts } from './ConditionsPanel';
 import { legsByDay } from './conditions';
 import itineraryService from '../../services/itineraryService';
@@ -287,7 +287,9 @@ export default function PlanView({ plan, startDate, onRemoveStop, onEdit, onSave
                     <ul className="mt-1.5 list-disc space-y-1 pl-4">
                       {c.sources.map((s) => (
                         <li key={s.id}>
-                          <a href={s.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">{s.title}</a>
+                          {sourceUrl(s) ? (
+                            <a href={s.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">{s.title}</a>
+                          ) : 'SubhaYatra estimate where no published price was found'}
                         </li>
                       ))}
                     </ul>

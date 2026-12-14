@@ -32,3 +32,9 @@ export function formatCost(value) {
   }
   return { text: `NPR ${nf.format(Math.round(n / 500) * 500)}`, legacy: true };
 }
+
+/** A source worth linking for travellers; our own estimates have no public page. */
+export function sourceUrl(source) {
+  if (!source || source.id === 'estimate' || !source.url) return null;
+  return source.url;
+}

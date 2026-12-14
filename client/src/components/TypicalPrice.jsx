@@ -1,4 +1,4 @@
-import { formatCheckedMonth, formatNprRange } from '../utils/money';
+import { formatCheckedMonth, formatNprRange, sourceUrl } from '../utils/money';
 
 /**
  * What a stay or a meal typically costs around this place. The dataset's
@@ -25,8 +25,8 @@ export default function TypicalPrice({ typical, per = 'night', size = 'sm', clas
         <>
           {' '}
           (checked{' '}
-          {source?.url ? (
-            <a href={source.url} target="_blank" rel="noreferrer" className="underline underline-offset-2"
+          {sourceUrl(source) ? (
+            <a href={sourceUrl(source)} target="_blank" rel="noreferrer" className="underline underline-offset-2"
                title={source.title}>
               {checked}
             </a>
