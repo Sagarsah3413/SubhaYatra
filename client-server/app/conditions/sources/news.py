@@ -15,20 +15,25 @@ LISTINGS = (
     ("https://kathmandupost.com/national", "https://kathmandupost.com", "/national/20"),
     ("https://thehimalayantimes.com/nepal", "https://thehimalayantimes.com", "/nepal/"),
 )
+SITES = {"ktp": LISTINGS[0], "ht": LISTINGS[1]}
+
+
+class SourceError(RuntimeError):
+    """The site is reachable but unusable: its listing changed, or no article could be read."""
 ROAD_TOPIC = re.compile(r"highway|road|landslide|blocked|obstruct|traffic", re.I)
 BOILERPLATE = re.compile(r"^(subscribe|share|more|read more|also read|published at|follow us|©|key takeaways)", re.I)
 MAX_ARTICLES = 8
 NPT = timedelta(hours=5, minutes=45)
 
 
-def article_links(html, base):
+def article_links(html, base, road_only=True):
     soup = BeautifulSoup(html, "html.parser")
     prefix = next((p for _, b, p in LISTINGS if b == base), "/")
     seen, out = set(), []
     for a in soup.find_all("a", href=True):
         url = urljoin(base + "/", a["href"]).split("#")[0].split("?")[0]
         path = url[len(base):] if url.startswith(base) else None
-        if not path or not path.startswith(prefix) or not ROAD_TOPIC.search(path):
+        if not path or not path.startswith(prefix) or (road_only and not ROAD_TOPIC.search(path)):
             continue
         if url not in seen:
             seen.add(url)
@@ -82,10 +87,23 @@ def article(html, url):
             "sentences": list(dict.fromkeys(sentences))}
 
 
-def fetch(max_articles=MAX_ARTICLES):
-    """Fetch recent road articles from every listing. Raises on listing failure."""
-    out = []
-    for listing, base, _ in LISTINGS:
-        for url in article_links(get(listing).text, base)[:max_articles]:
+def fetch(site, max_articles=MAX_ARTICLES):
+    """Fetch recent road articles from one site ("ktp" or "ht").
+
+    A broken article is skipped. Raises if the listing is unreachable, if it has no article
+    links at all (the page layout changed), or if every road article failed. A day with no
+    road stories returns []."""
+    listing, base, _ = SITES[site]
+    html = get(listing).text
+    if not article_links(html, base, road_only=False):
+        raise SourceError(f"{site}: listing has no article links; the page layout may have changed")
+    links = article_links(html, base)[:max_articles]
+    out, errors = [], []
+    for url in links:
+        try:
             out.append(article(get(url).text, url))
+        except Exception as exc:  # one bad article must not lose the rest
+            errors.append(f"{url}: {type(exc).__name__}: {exc}")
+    if links and not out:
+        raise SourceError(f"{site}: every article failed; first error: {errors[0]}")
     return out

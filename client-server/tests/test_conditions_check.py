@@ -75,6 +75,45 @@ class VerdictTests(unittest.TestCase):
         r = check([alert(age_h=1, aid=1), alert(status="resumed", age_h=10, aid=2)])
         self.assertEqual(r["legs"][0]["verdict"], "blocked")
 
+    def test_resumed_later_in_same_article_clears_blocked(self):
+        b = alert(age_h=3, aid=1)
+        r = dict(alert(status="resumed", age_h=3, aid=2), url=b["url"])
+        self.assertEqual(check([b, r])["legs"][0]["verdict"], "clear")
+
+    def test_blocked_later_in_same_article_stays_blocked(self):
+        r = alert(status="resumed", age_h=3, aid=1)
+        b = dict(alert(age_h=3, aid=2), url=r["url"])
+        self.assertEqual(check([r, b])["legs"][0]["verdict"], "blocked")
+
+    def test_same_time_reports_from_different_articles_are_caution(self):
+        res = check([alert(age_h=3, aid=1), alert(status="resumed", age_h=3, aid=2)])
+        self.assertEqual(res["legs"][0]["verdict"], "caution")
+        self.assertIn("conflicting", res["legs"][0]["alerts"][0]["note"])
+
+    def test_resumed_without_highway_clears_by_distance(self):
+        r = check([alert(age_h=5, aid=1), alert(status="resumed", age_h=1, aid=2, highway=None)])
+        self.assertEqual(r["legs"][0]["verdict"], "clear")
+
+    def test_no_road_data_yet_is_unknown_not_clear(self):
+        r = match.check_plan(plan(), None, NOW, alerts=[], snapshots=[], last_run=None)
+        self.assertEqual(r["verdict"], "unknown")
+        self.assertEqual(r["legs"][0]["verdict"], "unknown")
+        self.assertIsNone(r["data_age_minutes"])
+
+    def test_stale_road_data_is_unknown_not_clear(self):
+        r = match.check_plan(plan(), None, NOW, alerts=[], snapshots=[], last_run=NOW - timedelta(hours=13))
+        self.assertEqual(r["verdict"], "unknown")
+        self.assertTrue(r["data_stale"])
+
+    def test_stale_data_still_reports_a_known_block(self):
+        r = match.check_plan(plan(), None, NOW, alerts=[alert()], snapshots=[], last_run=NOW - timedelta(hours=13))
+        self.assertEqual(r["verdict"], "blocked")
+
+    def test_fresh_road_data_with_nothing_reported_is_clear(self):
+        r = check([])
+        self.assertEqual(r["verdict"], "clear")
+        self.assertFalse(r["data_stale"])
+
     def test_resumed_elsewhere_on_highway_does_not_clear(self):
         far = alert(status="resumed", age_h=1, aid=2, lat=28.0, lon=84.27, section="Damauli")
         self.assertEqual(check([alert(age_h=5), far])["legs"][0]["verdict"], "blocked")
@@ -187,8 +226,37 @@ class RefreshTests(unittest.TestCase):
             runs = refresh.run()
             by = {r["source"]: r for r in runs}
             self.assertIn("boom", by["bipad"]["error"])
-            self.assertIsNone(by["news"]["error"])
+            self.assertIsNone(by["news_ktp"]["error"])
+            self.assertIsNone(by["news_ht"]["error"])
             self.assertIsNone(by["weather_hubs"]["error"])
+
+    def test_data_age_counts_road_sources_only(self):
+        from app.conditions import match as m
+        from app.conditions.models import SourceRun
+        from app.database import db
+        future = datetime.utcnow() + timedelta(days=365)
+        with self.app.app_context():
+            run = SourceRun(source="weather_hubs", started_at=future, finished_at=future)
+            db.session.add(run)
+            db.session.commit()
+            try:
+                _, _, last = m.load_state(datetime.utcnow())
+                self.assertNotEqual(last, future)
+            finally:
+                db.session.delete(run)
+                db.session.commit()
+
+    def test_one_news_site_down_does_not_stop_the_other(self):
+        from app.conditions import refresh
+
+        def fetch(site, **k):
+            if site == "ktp":
+                raise refresh.news.SourceError("listing down")
+            return []
+        with self.app.app_context(), mock.patch.object(refresh.news, "fetch", side_effect=fetch):
+            by = {r["source"]: r for r in refresh.run(sources=("news_ktp", "news_ht"))}
+        self.assertIn("listing down", by["news_ktp"]["error"])
+        self.assertIsNone(by["news_ht"]["error"])
 
     def test_refresh_stores_bipad_alert_once(self):
         from app.conditions import refresh

@@ -16,7 +16,7 @@ from .models import RoadAlert, SourceRun, WeatherSnapshot
 from .sources import bipad, news, weather
 
 log = logging.getLogger(__name__)
-SOURCES = ("bipad", "news", "weather_hubs")
+SOURCES = ("bipad", "news_ktp", "news_ht", "weather_hubs")
 BIPAD_TTL = timedelta(hours=72)
 _lock = threading.Lock()
 
@@ -55,8 +55,8 @@ def _bipad():
     return len(items), _store(rows)
 
 
-def _news():
-    articles = news.fetch()
+def _news(site):
+    articles = news.fetch(site)
     rows = [a for art in articles for a in extract.alerts_from_article(art)]
     return len(articles), _store(rows)
 
@@ -82,7 +82,8 @@ def _weather_hubs():
     return len(pts), stored
 
 
-RUNNERS = {"bipad": _bipad, "news": _news, "weather_hubs": _weather_hubs}
+RUNNERS = {"bipad": _bipad, "news_ktp": lambda: _news("ktp"), "news_ht": lambda: _news("ht"),
+           "weather_hubs": _weather_hubs}
 
 
 def run(sources=SOURCES):

@@ -3,6 +3,8 @@ Flask application factory.
 """
 
 import os
+
+from werkzeug.middleware.proxy_fix import ProxyFix
 from flask import Flask, jsonify
 from flask_cors import CORS
 from dotenv import load_dotenv
@@ -25,6 +27,9 @@ def include_object(obj, name, type_, reflected, compare_to):
 
 def create_app():
     app = Flask(__name__, instance_relative_config=False)
+    # Trust X-Forwarded-For only for the proxy hops we run behind (Render: 1), so a client
+    # cannot pick its own IP by sending the header. request.remote_addr is then the real client.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=int(os.getenv("PROXY_HOPS", "1")), x_proto=1)
 
     # ── Database ──────────────────────────────────────────────────────────────
     # DATABASE_URL (Neon Postgres) in production; client-server/tourism.db locally.

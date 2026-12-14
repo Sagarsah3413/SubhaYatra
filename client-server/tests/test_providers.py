@@ -11,7 +11,7 @@ os.environ["CLERK_AUTH_INSECURE_DEV"] = "1"
 from app.app import create_app  # noqa: E402
 from app.auth import generate_token  # noqa: E402
 from app.database import db  # noqa: E402
-from app.models import Provider, Referral  # noqa: E402
+from app.models import Itinerary, Provider, Referral  # noqa: E402
 from app.routes import providers as providers_route  # noqa: E402
 
 USER = "test-provider-user"
@@ -31,6 +31,7 @@ class ProviderTests(unittest.TestCase):
 
     def tearDown(self):
         with self.app.app_context():
+            Itinerary.query.filter_by(clerk_id=USER).delete()
             ids = [p.id for p in Provider.query.filter(Provider.name.like("Test %")).all()]
             if ids:
                 Referral.query.filter(Referral.provider_id.in_(ids)).delete(synchronize_session=False)
@@ -103,7 +104,13 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(r.status_code, 201)
         self.assertEqual(r.get_json()["status"], "pending")
 
+    def _trip(self, token="tok-abc"):
+        with self.app.app_context():
+            db.session.add(Itinerary(clerk_id=USER, title="Test trip", share_token=token))
+            db.session.commit()
+
     def test_contact_records_referral_once_per_day(self):
+        self._trip()
         url = f"/api/providers/{self.approved}/contact"
         r1 = self.client.post(url, json={"trip_token": "tok-abc"})
         self.assertEqual(r1.status_code, 200)
@@ -114,6 +121,21 @@ class ProviderTests(unittest.TestCase):
             refs = Referral.query.filter_by(provider_id=self.approved).all()
             self.assertEqual(sorted(r.trip_token for r in refs), ["", "tok-abc"])
             self.assertTrue(all(len(r.ip_hash) == 64 for r in refs))
+
+    def test_unknown_trip_token_is_not_recorded(self):
+        url = f"/api/providers/{self.approved}/contact"
+        for i in range(3):
+            self.assertEqual(self.client.post(url, json={"trip_token": f"made-up-{i}"}).status_code, 200)
+        with self.app.app_context():
+            refs = Referral.query.filter_by(provider_id=self.approved).all()
+            self.assertEqual([r.trip_token for r in refs], [""])
+
+    def test_forged_forwarded_for_does_not_dodge_rate_limit(self):
+        # Behind one proxy the real client IP is the right-most X-Forwarded-For entry.
+        url = f"/api/providers/{self.approved}/contact"
+        codes = [self.client.post(url, json={}, headers={"X-Forwarded-For": f"10.0.0.{i}, 203.0.113.5"}).status_code
+                 for i in range(21)]
+        self.assertEqual(codes[20], 429)
 
     def test_contact_pending_provider_404(self):
         self.assertEqual(self.client.post(f"/api/providers/{self.pending}/contact", json={}).status_code, 404)
