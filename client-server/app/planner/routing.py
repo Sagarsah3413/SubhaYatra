@@ -229,8 +229,24 @@ def leg(a, b, month=None):
                    note=f"Mountain flight between {hub_name} and {name}; morning departures, "
                         "often delayed by weather.",
                    alt_mode=None, alt_hours=None)
+        # The mountain flight itself; Lukla from Kathmandu follows the Manthali season rule.
+        if strip_key == "lukla" and hub == "kathmandu":
+            hop = segment(hub, strip_key, month) if inbound else segment(strip_key, hub, month)
+        else:
+            hop = None
+        if hop and len(hop["legs"]) > 1:
+            out.update(mode=f"{out['mode']} via Manthali", hours=hop["hours"] + conn,
+                       hours_range=(hop["hours_range"][0] + conn, hop["hours_range"][1] + conn),
+                       note=hop["note"], route_key=None)
+        flight_parts = hop["legs"] if hop else [dict(out, legs=[])]
         if conn:
             out["note"] += f" Connect through {hub_name} by {'air' if by_air else 'road'}."
+            link = _hub_link(other, hub, by_air, inbound)
+            parts = [link] + flight_parts if inbound else flight_parts + [link]
+        else:
+            parts = flight_parts
+        out["legs"] = [dict(p, legs=[]) for p in parts]
+        out["monsoon_risk"] = any(p.get("monsoon_risk") for p in parts)
         d = _dist(a, b)
         out["km"] = round(d) if d else None
         return out
@@ -273,6 +289,31 @@ def leg(a, b, month=None):
             out.update(alt_mode="flight", alt_hours=1)
 
     return _access(out, b)
+
+
+def _hub_link(other, hub, by_air, inbound):
+    """The connection between a place and a fly-in strip's hub, as one priced part."""
+    oh = nearest_hub(other)
+    a_key, b_key = (oh, hub) if inbound else (hub, oh)
+    key = frozenset({oh, hub}) if oh else None
+    name = other.get("name")
+    names = (name, HUBS[hub]["name"]) if inbound else (HUBS[hub]["name"], name)
+    part = {"from": names[0], "to": names[1], "mode": "bus / jeep", "hours": DEFAULT_HOURS,
+            "hours_range": (DEFAULT_HOURS, DEFAULT_HOURS), "km": None, "note": "",
+            "alt_mode": None, "alt_hours": None, "route_key": None, "monsoon_risk": False}
+    if key and by_air and key in ref.FLIGHTS:
+        h = _flight_hours(ref.FLIGHTS[key]["minutes"]) + AIRPORT_TIME_H
+        part.update(mode="flight", hours=h, hours_range=(h, h), route_key=key)
+    elif key and key in ref.ROAD:
+        seg = _single(a_key, b_key)
+        part.update({k: v for k, v in seg.items() if k not in ("from", "to", "legs")})
+    else:
+        d = _dist(other, HUBS[hub])
+        if d is not None:
+            km = d * ROAD_FACTOR
+            part.update(km=round(km), hours=_half(km / _road_speed(other, HUBS[hub])))
+            part["hours_range"] = (part["hours"], _half(part["hours"] * 1.3))
+    return part
 
 
 def _access(out, b):

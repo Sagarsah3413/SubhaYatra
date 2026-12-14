@@ -130,6 +130,7 @@ def typical_prices(place):
     return {
         "stay_night": ref.LODGING[z]["mid"],
         "meal": scale(ref.FOOD_DAY[z]["mid"], 1 / 3),
+        "meal_source": source(ref.FOOD_SOURCE[z]),
         "zone": z,
         "checked": ref.CHECKED,
         "source": source(ref.LODGING_SOURCE[z]),

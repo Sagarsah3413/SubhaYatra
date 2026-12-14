@@ -61,12 +61,12 @@ class RoutingTests(unittest.TestCase):
         self.assertIn("flight", leg["mode"])
 
     def test_leg_return_from_flyin_is_flight(self):
-        leg = routing.leg(data.get_place(EVEREST), data.HUBS["kathmandu"])
+        leg = routing.leg(data.get_place(EVEREST), data.HUBS["kathmandu"], 12)  # off month: direct flight
         self.assertIn("flight", leg["mode"])
         self.assertLessEqual(leg["hours"], 4)
 
     def test_leg_flyin_from_other_hub_connects_by_air(self):
-        leg = routing.leg(data.HUBS["pokhara"], data.get_place(EVEREST))
+        leg = routing.leg(data.HUBS["pokhara"], data.get_place(EVEREST), 12)  # off month: direct flight
         self.assertIn("flight", leg["mode"])
         self.assertLessEqual(leg["hours"], 6)
 
@@ -367,6 +367,48 @@ class EngineTests(unittest.TestCase):
         switch = ids.index(next(i for i in ids if i != first))
         self.assertTrue(all(i == first for i in ids[:switch]))
         self.assertEqual({p["id"] for p in plan["treks"]}, {"abc", "langtang"})
+
+    def test_flyin_lukla_place_uses_manthali_rule(self):
+        sherpa = data.get_place(52)
+        self.assertEqual(sherpa["access_type"], "Fly-in")
+        self.assertEqual(treks.match([sherpa]), {})
+        leg = routing.leg(data.HUBS["kathmandu"], sherpa, 4)
+        self.assertIn("Manthali", leg["mode"] + leg["note"])
+        leg = routing.leg(data.HUBS["kathmandu"], sherpa, None)
+        self.assertIn("Manthali", leg["note"])
+
+    def test_flyin_cost_includes_hub_connection(self):
+        plan = self._plan(place_ids=[JOMSOM], days=7, group="foreign", travellers=1)
+        first = next(d for d in plan["dailyPlan"] if d["transfer"])
+        lo = first["cost_parts_range"]["transport"][0]
+        pkr = reference.FLIGHTS[frozenset({"kathmandu", "pokhara"})]["foreign_usd"][0] * reference.USD_NPR
+        jom = reference.FLIGHTS[frozenset({"pokhara", "jomsom"})]["foreign_usd"][0] * reference.USD_NPR
+        self.assertGreaterEqual(lo, pkr + jom)
+
+    def test_luxury_teahouse_only_on_everest_and_annapurna(self):
+        man = self._plan(treks=["manaslu"], days=20, tier="luxury")
+        stays = [d["stay"]["name"] for d in man["dailyPlan"] if d.get("trek") and d["stay"]]
+        self.assertFalse(any(s.startswith("Luxury") for s in stays))
+        self.assertTrue(any("luxury" in w.lower() for w in man["warnings"]))
+        ebc = self._plan(place_ids=[EVEREST], days=16, tier="luxury")
+        lux = [d for d in ebc["dailyPlan"] if d.get("trek") and d["stay"] and d["stay"]["name"].startswith("Luxury")]
+        self.assertTrue(lux)
+        self.assertTrue(all(d["trek"]["alt"] < 4000 for d in lux))
+
+    def test_food_and_local_have_their_own_sources(self):
+        for zone in reference.FOOD_DAY:
+            self.assertIn(reference.FOOD_SOURCE[zone], reference.SOURCES)
+            self.assertIn(reference.LOCAL_SOURCE[zone], reference.SOURCES)
+        plan = self._plan(place_ids=[POKHARA], days=4)
+        ids = {s["id"] for s in plan["costs"]["sources"]}
+        self.assertIn(reference.FOOD_SOURCE["city"], ids)
+
+    def test_relaxed_rest_day_goes_to_highest_acclimatisation_village(self):
+        n = self._min_days(place_ids=[EVEREST])
+        plan = self._plan(place_ids=[EVEREST], days=n + 1, pace="relaxed")
+        acc = [d["trek"]["alt"] for d in plan["dailyPlan"] if d["kind"] == "acclimatise"]
+        self.assertEqual(acc.count(4410), 2)
+        self.assertEqual(acc.count(3440), 1)
 
     def test_plan_without_month(self):
         plan = self._plan(place_ids=[CHITWAN], month=None, days=3)

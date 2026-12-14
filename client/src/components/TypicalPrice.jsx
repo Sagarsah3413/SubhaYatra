@@ -16,7 +16,7 @@ export default function TypicalPrice({ typical, per = 'night', size = 'sm', clas
   }
   const checked = formatCheckedMonth(typical.checked);
   const unit = per === 'meal' ? 'a meal' : 'a night';
-  const source = typical.source;
+  const source = per === 'meal' ? (typical.meal_source || typical.source) : typical.source;
   return (
     <span className={`${text} text-surface-600 dark:text-slate-400 ${className}`}>
       Price not listed. Typical here:{' '}

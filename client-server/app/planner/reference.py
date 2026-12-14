@@ -55,6 +55,8 @@ SOURCES = {
                      "url": "https://kimkim.com/c/upper-mustang-trek"},
     "trek_rara": {"title": "Shepherd Holidays: Rara Lake trek itinerary in 6 days",
                   "url": "https://www.shepherdholidays.com/blog/rara-lake-trek-itinerary"},
+    "daily_costs": {"title": "Budget Your Trip: Nepal travel costs (meals and local transport per day)",
+                    "url": "https://www.budgetyourtrip.com/nepal"},
     "estimate": {"title": "SubhaYatra estimate scaled from the sourced routes above; verify locally",
                  "url": "https://github.com/Sagarsah3413/SubhaYatra/blob/main/client-server/app/planner/reference.py"},
 }
@@ -168,6 +170,10 @@ FOOD_DAY = {
     "rural": {"budget": (800, 1500), "mid": (1800, 3500), "luxury": (4000, 8000)},
 }
 # Local transport and entry tickets per person per day on sightseeing days.
+# Sources for the off-trek daily tables below.
+FOOD_SOURCE = {"city": "daily_costs", "hill": "daily_costs", "terai": "daily_costs", "rural": "daily_costs"}
+LOCAL_SOURCE = {"city": "daily_costs", "hill": "daily_costs", "terai": "daily_costs", "rural": "estimate"}
+
 LOCAL_DAY = {
     "city":  {"budget": (300, 1000), "mid": (800, 2500), "luxury": (2500, 6000)},
     "hill":  {"budget": (200, 800), "mid": (500, 1500), "luxury": (1500, 4000)},

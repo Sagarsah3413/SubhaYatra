@@ -121,3 +121,10 @@ class TripPackRouteTests(unittest.TestCase):
                             headers={"X-Clerk-User-Id": OWNER})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(self.client.get(f"/api/trips/{created['share_token']}").status_code, 200)
+
+
+class TrekPackTests(unittest.TestCase):
+    def test_trek_days_count_as_remote(self):
+        p = build_plan({"days": 16, "month": 10, "start": "kathmandu", "place_ids": [1]})
+        trek_days = sum(1 for d in p["dailyPlan"] if d.get("trek"))
+        self.assertEqual(pack._remote_days(p), trek_days)
