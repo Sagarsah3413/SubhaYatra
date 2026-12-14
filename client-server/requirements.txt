@@ -9,3 +9,4 @@ Werkzeug==3.0.1
 cloudinary==1.44.1
 gunicorn==21.2.0
 cryptography==43.0.3
+psycopg[binary]==3.2.13

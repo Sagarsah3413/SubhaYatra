@@ -7,6 +7,8 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 from dotenv import load_dotenv
 
+from .database import database_uri, engine_options
+
 # Load .env from client-server/
 load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
 
@@ -15,10 +17,9 @@ def create_app():
     app = Flask(__name__, instance_relative_config=False)
 
     # ── Database ──────────────────────────────────────────────────────────────
-    # Place tourism.db at client-server/tourism.db (not inside instance/)
-    db_path = os.path.join(os.path.dirname(__file__), '..', 'tourism.db')
-    db_path = os.path.abspath(db_path)
-    app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{db_path}"
+    # DATABASE_URL (Neon Postgres) in production; client-server/tourism.db locally.
+    app.config["SQLALCHEMY_DATABASE_URI"] = database_uri()
+    app.config["SQLALCHEMY_ENGINE_OPTIONS"] = engine_options(app.config["SQLALCHEMY_DATABASE_URI"])
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
     # ── CORS ──────────────────────────────────────────────────────────────────

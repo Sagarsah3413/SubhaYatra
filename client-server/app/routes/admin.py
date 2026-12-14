@@ -403,7 +403,7 @@ def admin_search_history():
     sql = """
         SELECT id, clerk_id, user_name, query, query_type, response_summary, created_at
         FROM search_history
-        WHERE (:search = '' OR query LIKE :like OR user_name LIKE :like)
+        WHERE (:search = '' OR LOWER(query) LIKE LOWER(:like) OR LOWER(user_name) LIKE LOWER(:like))
         ORDER BY created_at DESC
         LIMIT :limit
     """
