@@ -7,6 +7,8 @@
  * and formats values for display.
  */
 
+import { formatCost, formatNprRange } from '../../utils/money';
+
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
   'August', 'September', 'October', 'November', 'December'];
 
@@ -33,6 +35,21 @@ export const START_CITIES = [
 export const formatNpr = (value) => {
   const n = Math.round(Number(value) || 0);
   return `NPR ${n.toLocaleString('en-IN')}`;
+};
+
+/** One line for a trek stage day: sleeping altitude and time on foot. */
+export const trekLine = (day) => {
+  const t = day?.trek;
+  if (!t || !t.stage) return null;
+  const alt = `Sleep at ${Number(t.alt).toLocaleString('en-US')} m.`;
+  if (t.kind === 'acclimatise') return `${alt} Rest day: short hike higher, back down to sleep.`;
+  return `${alt} About ${t.hours} h on foot.`;
+};
+
+/** Cost text for a plan field: the range when present, else the older single number. */
+export const costText = (range, legacyNumber) => {
+  const { text, legacy } = formatCost(range ?? legacyNumber);
+  return legacy ? `${text}, estimate (older plan)` : text;
 };
 
 /** ISO date (YYYY-MM-DD) plus n days, in UTC so time zones never shift it. */
@@ -84,7 +101,8 @@ export const buildItineraryPayload = (plan, startDate) => {
   return {
     title: plan.title,
     description: plan.summary,
-    total_budget: `NPR ${Math.round(plan.costs?.total || 0)}`,
+    total_budget: plan.costs?.range?.total
+      ? formatNprRange(plan.costs.range.total) : `NPR ${Math.round(plan.costs?.total || 0)}`,
     is_public: false,
     start_date: hasDate ? startDate : null,
     end_date: hasDate && days.length ? addDays(startDate, days.length - 1) : null,
@@ -98,6 +116,8 @@ export const planToText = (plan) => {
   const lines = [plan.title, plan.summary, ''];
   (plan.dailyPlan || []).forEach((d) => {
     lines.push(`Day ${d.day}: ${d.title}`);
+    const trek = trekLine(d);
+    if (trek) lines.push(`  ${trek}`);
     (d.activities || []).forEach((a) => lines.push(`  - ${a}`));
     if (d.stay?.name) lines.push(`  Stay: ${d.stay.name}`);
   });
@@ -105,6 +125,9 @@ export const planToText = (plan) => {
     lines.push('', 'Permits:');
     plan.permits.forEach((p) => lines.push(`  - ${p.name}: ${formatNpr(p.fee_npr)}`));
   }
-  lines.push('', `Estimated total: ${formatNpr(plan.costs?.total)} (${formatNpr(plan.costs?.per_person)} per person)`);
+  const c = plan.costs || {};
+  lines.push('', `Estimated cost: ${costText(c.range?.per_person, c.per_person)} per person`
+    + ` (${costText(c.range?.total, c.total)} in all)`);
+  if (c.checked) lines.push(`Prices checked ${c.checked}; 1 USD = NPR ${c.usd_npr}.`);
   return lines.join('\n');
 };
