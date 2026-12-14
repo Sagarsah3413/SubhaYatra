@@ -61,7 +61,14 @@ class NewsTests(unittest.TestCase):
         url = "https://thehimalayantimes.com/nepal/narayanghat-mugling-road-closure-hours-revised-to-ease-travel"
         art = news.article(fixture("ht_article.html"), url)
         self.assertEqual(art["published_at"].date().isoformat(), "2026-12-14")
+        # 10:44:23 Nepal time (+05:45) is 04:59:23 UTC
+        self.assertEqual(art["published_at"].isoformat(), "2026-12-14T04:59:23")
         self.assertTrue(any("Narayanghat-Mugling" in s for s in art["sentences"]))
+
+    def test_zone_less_timestamp_is_nepal_time(self):
+        html = '<meta property="article:published_time" content="2026-12-14 10:44:23" /><p>x</p>'
+        art = news.article(html, "https://thehimalayantimes.com/nepal/x")
+        self.assertEqual(art["published_at"].isoformat(), "2026-12-14T04:59:23")
 
 
 class WeatherTests(unittest.TestCase):

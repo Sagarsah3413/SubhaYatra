@@ -5,3 +5,4 @@ are already set, and a blank DATABASE_URL selects SQLite."""
 import os
 
 os.environ["DATABASE_URL"] = ""
+os.environ["CONDITIONS_AUTO_REFRESH"] = "0"  # never hit live sources from tests

@@ -97,6 +97,19 @@ class ContextTests(unittest.TestCase):
         self.assertEqual(extract.alerts_from_article(art), [])
 
 
+class TimedClosureTests(unittest.TestCase):
+    def test_time_window_closure_is_timed(self):
+        art = {"url": "u", "title": "", "published_at": None, "sentences": [
+            "On the Prithvi Highway traffic will be halted from 11am to 1pm for construction work."]}
+        alerts = extract.alerts_from_article(art)
+        self.assertEqual([a["status"] for a in alerts], ["timed_closure"])
+
+    def test_time_words_without_window_stay_blocked(self):
+        art = {"url": "u", "title": "", "published_at": None, "sentences": [
+            "The Prithvi Highway has been completely blocked at Krishnabhir since 11pm on Monday."]}
+        self.assertEqual([a["status"] for a in extract.alerts_from_article(art)], ["blocked"])
+
+
 class ClassifyTests(unittest.TestCase):
     def test_classify_returns_label_and_confidence(self):
         label, conf = extract.classify("The Araniko Highway has been completely blocked by a landslide.")
