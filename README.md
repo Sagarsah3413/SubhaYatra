@@ -97,6 +97,30 @@ The backend tests use the real `tourism.db`. They create records under test-only
   The Explorer, home page and province guide read only this file. Map pins appear only for verified coordinates.
 - `maintenance/fetch_web_images.py` maps places to freely licensed Wikimedia Commons photos. It writes `datasets/derived/place_images_web.json`, which is committed, and local WebP copies in `datasets/web_images/`, which are not. It skips map images. Run it with `--download-only` after a fresh clone to recreate the local copies. Credits are shown at `/photo-credits`.
 
+## Prices and treks
+
+The trip planner never shows a single invented price. Every cost is a per-person range in Nepali rupees, with the date it was checked and its sources.
+
+- **Where the figures live.** `client-server/app/planner/reference.py` holds every researched figure, each with its source:
+  - flight and road fares by route;
+  - road times;
+  - hotel and teahouse rates by area and altitude;
+  - meals, guide and porter day rates;
+  - permit fees.
+- **The treks.** `client-server/app/planner/treks.py` lists 10 classic treks stage by stage: Everest Base Camp, Gokyo, Annapurna Base Camp, Poon Hill, Mardi Himal, Annapurna Circuit, Langtang, Manaslu, Upper Mustang and Rara. Each stage gives the village, its sleeping altitude, the walking hours and any rest days.
+  - A test checks that no stage above 3,000 m climbs more than 500 m in sleeping altitude, except the long days every published itinerary shares.
+- **Checked date and exchange rate.** `CHECKED` is the month the figures were last checked (now `2026-12`). `USD_NPR` is the exchange rate used for fares that foreigners pay in dollars (now 142). The plan view and place pages show both.
+- **Updating them each season.**
+  1. Before each main season (March and September), re-check the entries marked `confidence: "low"` or with source `estimate`. Check the permit fees and the Lukla, Jomsom and Kathmandu–Pokhara fares first.
+  2. Update the values and sources.
+  3. Bump `CHECKED`.
+  4. Run `python -m unittest tests.test_planner_reference tests.test_planner_treks tests.test_planner`.
+- **Guide rule.** Since April 2023, foreign and SAARC trekkers must hire a licensed guide in national parks, conservation areas and restricted areas. The Everest (Khumbu) region is exempt, and the rule does not apply to Nepali citizens.
+  - The planner adds the guide cost where the rule applies and ignores a request to leave it out. Nepali travellers can add a guide or porter if they want one.
+- **Lukla flights.** In the peak months (March to May and September to November), and when no month is chosen, plans route Lukla flights through Manthali (Ramechhap), 4 to 5 hours by road from Kathmandu.
+- **Place pages.** The dataset's prices for each hotel and restaurant are placeholders, so place pages show the typical range for the area instead: "Price not listed. Typical here: …".
+- **API.** `GET /api/itineraries/treks` lists the treks. `POST /api/itineraries/plan` also accepts `treks`, `guide` and `porter`. Plans keep the older single-number cost fields as midpoints, so older clients and saved plans still work.
+
 ## Architecture and AI
 
 The feature that carries the project is the answer to one question: **can I still do this trip?**
@@ -158,7 +182,7 @@ python -m ml.evaluate
 - **Admin script credentials.** `maintenance/create_admin.py` should read admin credentials from the environment, not from the source file.
 - **Writes on page views.** A place view writes a `PlaceView` row on every read. Batch or sample this before heavy traffic.
 - **Access data.** Some access values in the facets data are wrong; for example, Rara is listed as reachable by road. Each value has a confidence field, and the UI shows "(inferred)" for low-confidence values.
-- **Not built, by design.** Budget estimates and travel-time routing are not built because there is no reliable cost or travel-time data yet. Hotel and restaurant search was cut; the old tables are still in the database.
+- **Price figures need upkeep.** Plan costs come from the dated tables in `reference.py` (see Prices and treks). Several entries are marked as rough estimates and need checking each season. Hotel and restaurant search was cut; the old tables are still in the database.
 - **Classifier labels.** The road-status training labels are drafts awaiting the owner's review. See `client-server/ml/REPORT.md`.
 - **Local help listings.** The directory starts empty in production. Sample providers (`maintenance/seed_sample_providers.py`) are for local demos only and are hidden when `FLASK_ENV=production`.
 - **Translations.** Translation coverage outside English is partial.
