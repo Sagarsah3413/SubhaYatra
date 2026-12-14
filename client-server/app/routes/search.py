@@ -5,7 +5,7 @@ Search route — name-first relevance search, saves to history for logged-in use
 from flask import Blueprint, request, jsonify
 from sqlalchemy import case, func
 from ..database import db
-from ..models import Place, Hotel, Restaurant, SearchHistory
+from ..models import Place, SearchHistory
 from ..auth import get_verified_clerk_id
 
 search_bp = Blueprint('search', __name__)
@@ -42,50 +42,6 @@ def _search_places(query, limit=10):
     return places
 
 
-def _search_hotels(query, limit=10):
-    q = query.lower()
-    broad = Hotel.name.ilike(f'%{query}%')
-    if len(q) >= 3:
-        broad = broad | Hotel.location.ilike(f'%{query}%')
-
-    return (
-        Hotel.query
-        .filter(Hotel.status == 'approved', broad)
-        .order_by(
-            case(
-                (func.lower(Hotel.name).like(f'{q}%'), 0),
-                (func.lower(Hotel.name).like(f'%{q}%'), 1),
-                else_=2
-            ),
-            Hotel.name
-        )
-        .limit(limit)
-        .all()
-    )
-
-
-def _search_restaurants(query, limit=10):
-    q = query.lower()
-    broad = Restaurant.name.ilike(f'%{query}%')
-    if len(q) >= 3:
-        broad = broad | Restaurant.location.ilike(f'%{query}%')
-
-    return (
-        Restaurant.query
-        .filter(Restaurant.status == 'approved', broad)
-        .order_by(
-            case(
-                (func.lower(Restaurant.name).like(f'{q}%'), 0),
-                (func.lower(Restaurant.name).like(f'%{q}%'), 1),
-                else_=2
-            ),
-            Restaurant.name
-        )
-        .limit(limit)
-        .all()
-    )
-
-
 @search_bp.route('/search', methods=['GET'])
 def search():
     query    = request.args.get('q', '').strip()
@@ -99,16 +55,8 @@ def search():
     if not clerk_id:
         return jsonify({'error': 'Login required to search', 'auth_required': True}), 401
 
-    results = {'places': [], 'hotels': [], 'restaurants': []}
-
-    if category in ('all', 'place', 'places'):
-        results['places'] = [p.to_dict() for p in _search_places(query)]
-
-    if category in ('all', 'hotel', 'hotels'):
-        results['hotels'] = [h.to_dict() for h in _search_hotels(query)]
-
-    if category in ('all', 'restaurant', 'restaurants'):
-        results['restaurants'] = [r.to_dict() for r in _search_restaurants(query)]
+    # Places only: hotel and restaurant listings were cut (see the trip-companion spec).
+    results = {'places': [p.to_dict() for p in _search_places(query)]}
 
     total = sum(len(v) for v in results.values())
 

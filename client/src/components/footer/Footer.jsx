@@ -35,7 +35,7 @@ const COLUMNS = [
     links: [
       { to: "/write-review", label: "Write a review" },
       { to: "/add-place", label: "Suggest a place" },
-      { to: "/newsletter-archive", label: "Newsletter archive" },
+      { to: "/local-help", label: "Find a guide or porter" },
     ],
   },
   {
@@ -93,74 +93,6 @@ function TodayInNepal() {
   );
 }
 
-function Newsletter() {
-  const [email, setEmail] = useState("");
-  const [state, setState] = useState({ status: "idle", message: "" });
-
-  const submit = async (e) => {
-    e.preventDefault();
-    if (!/^\S+@\S+\.\S+$/.test(email)) {
-      setState({ status: "error", message: "Enter an email address like name@example.com." });
-      return;
-    }
-    setState({ status: "sending", message: "" });
-    try {
-      const res = await fetch(`${API_URL}/api/users/subscribe`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || "Subscription failed.");
-      }
-      setEmail("");
-      setState({ status: "done", message: "Subscribed. The next issue will arrive in your inbox." });
-    } catch (err) {
-      setState({ status: "error", message: `${err.message} Check the address and try again.` });
-    }
-  };
-
-  return (
-    <form onSubmit={submit} className="max-w-md" noValidate>
-      <h2 className="text-[15px] font-semibold text-navy-900 dark:text-white">Trip notes, once a month</h2>
-      <p className="mt-1 text-[13px] leading-relaxed text-surface-600 dark:text-slate-400">
-        Season updates, festival dates and new places. No spam; unsubscribe any time.
-      </p>
-      <div className="mt-4 flex gap-2">
-        <label htmlFor="footer-email" className="sr-only">Email address</label>
-        <input
-          id="footer-email"
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Email address"
-          aria-invalid={state.status === "error"}
-          aria-describedby="footer-email-status"
-          className="h-10 min-w-0 flex-1 rounded-full border border-black/10 bg-white px-4 text-[14px] text-navy-900 placeholder:text-surface-500 focus:border-navy-500/50 focus:outline-none dark:border-white/10 dark:bg-navy-800 dark:text-white"
-        />
-        <button
-          type="submit"
-          disabled={state.status === "sending"}
-          className="h-10 shrink-0 rounded-full bg-navy-900 px-5 text-[14px] font-medium text-white hover:bg-navy-800 disabled:opacity-60 dark:bg-white dark:text-navy-950"
-        >
-          {state.status === "sending" ? "Subscribing…" : "Subscribe"}
-        </button>
-      </div>
-      <p
-        id="footer-email-status"
-        role="status"
-        className={`mt-2 min-h-[1.25rem] text-[13px] ${
-          state.status === "error" ? "text-crimson-500" : "text-success"
-        }`}
-      >
-        {state.message}
-      </p>
-    </form>
-  );
-}
-
 export default function Footer() {
   const { t } = useTranslation();
   const year = new Date().getFullYear();
@@ -174,9 +106,6 @@ export default function Footer() {
             <p className="mt-2 max-w-sm text-[14px] leading-relaxed text-surface-600 dark:text-slate-400">
               {t("footer.tagline", "Plan Nepal around the season you travel in — where to go, how hard it is, and how to get there.")}
             </p>
-            <div className="mt-8">
-              <Newsletter />
-            </div>
           </div>
 
           <nav aria-label="Footer" className="grid grid-cols-2 gap-8 sm:grid-cols-4">

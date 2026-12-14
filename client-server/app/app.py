@@ -15,6 +15,14 @@ from .database import database_uri, db, engine_options
 load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
 
 
+# Tables kept in the database after their feature was cut: never autogenerate a drop for them.
+RETIRED_TABLES = {"newsletter_subscribers"}
+
+
+def include_object(obj, name, type_, reflected, compare_to):
+    return not (type_ == "table" and reflected and compare_to is None and name in RETIRED_TABLES)
+
+
 def create_app():
     app = Flask(__name__, instance_relative_config=False)
 
@@ -42,7 +50,8 @@ def create_app():
     from .database import init_db
     init_db(app)
     # Schema changes ship as Alembic migrations (flask db upgrade); see migrations/.
-    Migrate(app, db, directory=os.path.join(os.path.dirname(__file__), '..', 'migrations'))
+    Migrate(app, db, directory=os.path.join(os.path.dirname(__file__), '..', 'migrations'),
+            include_object=include_object)
 
     # ── Register blueprints ───────────────────────────────────────────────────
     from .routes.users        import users_bp

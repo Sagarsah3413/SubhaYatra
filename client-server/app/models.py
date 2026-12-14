@@ -479,13 +479,8 @@ class ItineraryItem(db.Model):
 # NEWSLETTER
 # ─────────────────────────────────────────────
 
-class Newsletter(TimestampMixin, db.Model):
-    __tablename__ = 'newsletter_subscribers'
-    id          = db.Column(db.Integer, primary_key=True)
-    email       = db.Column(db.String(255), unique=True, nullable=False)
-    clerk_id    = db.Column(db.String(128), nullable=True, index=True)
-    is_active   = db.Column(db.Boolean, default=True, nullable=False)
-    preferences = db.Column(db.String(255), default='general')
+# The newsletter was cut. Its table, newsletter_subscribers, is kept in the database (no
+# destructive migration) and is excluded from autogenerate in app.app.include_object.
 
 
 # ─────────────────────────────────────────────

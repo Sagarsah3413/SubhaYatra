@@ -111,7 +111,7 @@ def _matches(rec, month, difficulty, province, access):
 
 
 def filter_facets(month=None, difficulty=None, province=None, access=None,
-                  page=1, limit=20):
+                  page=1, limit=20, q=None):
     """
     Filter facets with AND logic and paginate.
 
@@ -134,6 +134,9 @@ def filter_facets(month=None, difficulty=None, province=None, access=None,
         raise ValueError("limit must be between 1 and 100")
 
     matched = [r for r in _load() if _matches(r, month, difficulty, province, access)]
+    if q:
+        needle = q.strip().lower()
+        matched = [r for r in matched if needle in (r.get("destination") or "").lower()]
     total = len(matched)
     pages = (total + limit - 1) // limit if total else 0
     start = (page - 1) * limit
@@ -146,7 +149,7 @@ def filter_facets(month=None, difficulty=None, province=None, access=None,
         "pages": pages,
         "filters": {
             "month": month, "difficulty": difficulty,
-            "province": province, "access": access,
+            "province": province, "access": access, "q": q,
         },
     }
     return [_public_record(r) for r in page_items], meta

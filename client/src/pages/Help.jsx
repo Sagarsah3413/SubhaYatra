@@ -172,7 +172,7 @@ const Help = () => {
             'Go to Account Settings > Notifications',
             'Choose email notification preferences',
             'Set mobile push notification settings',
-            'Manage newsletter subscriptions',
+            'Turn road-block emails for saved trips on or off',
             'Configure travel alert preferences'
           ]
         },
