@@ -6,6 +6,8 @@ days (trim or extend), then lay out days with transfer legs, acclimatisation
 and weather-buffer days, permits, warnings and NPR costs.
 """
 
+import re
+
 from . import data, routing, rules
 
 MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -213,6 +215,11 @@ def _eat(p, n):
     return rs[n % len(rs)] if rs else None
 
 
+def _cap(text):
+    """Uppercase the first letter only (str.capitalize lowercases the rest)."""
+    return text[:1].upper() + text[1:]
+
+
 def _brief(p):
     return {"id": p.get("id"), "name": p["name"], "district": p.get("district", ""),
             "category": p.get("category", ""), "lat": p.get("lat"), "lon": p.get("lon")}
@@ -258,12 +265,12 @@ def build_plan(req):
         trek = rules.zone(p) == "mountain" or p["access_type"] == "Trek"
         if long_leg:
             add(p, "transfer", f"Travel to {p['name']}", [
-                f"{leg['mode'].capitalize()} from {leg['from']} (~{leg['hours']:g} h)",
+                f"{_cap(leg['mode'])} from {leg['from']} (~{leg['hours']:g} h)",
                 "Check in, rest and an easy evening walk"], transfer=leg)
         for k in range(nights[i]):
             if k == 0 and not long_leg:
                 add(p, "arrival", f"Arrive in {p['name']}", [
-                    f"{leg['mode'].capitalize()} from {leg['from']} (~{leg['hours']:g} h)",
+                    f"{_cap(leg['mode'])} from {leg['from']} (~{leg['hours']:g} h)",
                     acts[0]], transfer=leg)
             else:
                 a = acts[(2 * k) % len(acts)]
@@ -280,7 +287,7 @@ def build_plan(req):
                 f"If flights run on time, use this day around {p['name']} or back in the city"])
 
     add(start, "return", f"Return to {start['name']}", [
-        f"{ret['mode'].capitalize()} from {ret['from']} (~{ret['hours']:g} h)",
+        f"{_cap(ret['mode'])} from {ret['from']} (~{ret['hours']:g} h)",
         "Souvenir shopping and a farewell dinner"], transfer=ret, stay=False)
     days = days[:inp["days"]]
     if days and days[-1]["kind"] != "return":
@@ -317,9 +324,10 @@ def build_plan(req):
     permit_total = sum(p["fee_npr"] for p in permits)
     per_person = sum(cost.values()) + permit_total
     route_out = [dict(_brief(p), nights=n, access=p["access_type"]) for p, n in zip(route, nights)]
-    names = " → ".join([start["name"]] + [p["name"] for p in route])
+    short = [re.sub(r"\s*\(.*?\)", "", p["name"]).strip() for p in route]
+    names = short[0] if len(short) == 1 else ", ".join(short[:-1]) + " and " + short[-1]
     return {
-        "title": f"{inp['days']} days in Nepal: {names}",
+        "title": f"{inp['days']} days: {names}",
         "summary": (f"{len(route)} stop{'s' if len(route) != 1 else ''} from {start['name']}, "
                     f"{inp['pace']} pace, {tier} budget"
                     + (f", travelling in {MONTHS[month]}" if month else "") + "."),
