@@ -88,7 +88,7 @@ export default function ExplorerPage() {
       .catch((err) => {
         setError(
           err && err.isOffline
-            ? "Can't reach the server. Make sure the backend is running on http://localhost:8000, then retry."
+            ? "Can't reach SubhaYatra right now. Check your connection, then retry."
             : 'We could not load destinations just now.',
         );
         setLoading(false);

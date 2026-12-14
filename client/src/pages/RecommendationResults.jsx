@@ -82,7 +82,7 @@ export default function RecommendationResults() {
         // Provide more specific error messages
         let errorMessage = err.message;
         if (err.name === 'TypeError' && err.message.includes('fetch')) {
-          errorMessage = 'Cannot connect to backend server. Please ensure the backend is running on http://localhost:8000';
+          errorMessage = "Can't reach SubhaYatra right now. Check your connection and try again.";
         }
         
         setError(errorMessage || 'Failed to fetch recommendations. Please check if backend is running on port 8000.');

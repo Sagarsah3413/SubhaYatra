@@ -1,29 +1,198 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useTheme } from '../contexts/ThemeContext';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Header } from '../components/header/Header';
-import Seo from '../components/Seo';
-import { nepalProvinces } from '../data/nepalProvinces';
 import Footer from '../components/footer/Footer';
+import Seo from '../components/Seo';
+import { API_URL } from '../config/api';
+import imageService from '../services/imageService';
+import { MONTH_NAMES, displayName } from './explorer/explorerUtils';
 
-export default function ExploreNepal() {
-  const { theme } = useTheme();
-  const navigate = useNavigate();
-  const [selectedProvince, setSelectedProvince] = useState(null);
+/**
+ * Province guide. Answers "which part of Nepal, and when?" with live data:
+ * per province, how many places SubhaYatra lists, how many are in season each
+ * month, how they are reached, and the best-known places, each linking into
+ * the place page or a province-filtered Explorer.
+ *
+ * Data: GET /api/places/explore/provinces (derived facets, same source as the
+ * Explorer). Only the capital and the one-line summary are written here.
+ */
+
+const PROVINCE_COPY = {
+  Koshi: { capital: 'Biratnagar', summary: 'The far east: Everest and Kanchenjunga, Sherpa villages and the Ilam tea hills.' },
+  Madhesh: { capital: 'Janakpur', summary: 'Flat, warm Terai with temple towns and Mithila art, centred on Janakpur.' },
+  Bagmati: { capital: 'Hetauda', summary: 'The Kathmandu Valley’s heritage sites, nearby hill viewpoints and Chitwan National Park.' },
+  Gandaki: { capital: 'Pokhara', summary: 'Pokhara’s lakes, the Annapurna treks and the high desert of Mustang.' },
+  Lumbini: { capital: 'Deukhuri', summary: 'The Buddha’s birthplace, Bardiya’s jungle and the old hill town of Tansen.' },
+  Karnali: { capital: 'Birendranagar', summary: 'Remote and high: Rara Lake, Shey Phoksundo and the Dolpo trails.' },
+  Sudurpashchim: { capital: 'Godawari', summary: 'The far west: Khaptad’s grasslands, Shuklaphanta and quiet hill towns.' },
+};
+
+const ACCESS_LABELS = { Road: 'road', 'Road+Hike': 'road then a walk', Trek: 'trek', 'Fly-in': 'flight' };
+
+function exploreLink(params) {
+  return `/explore?${new URLSearchParams(params)}`;
+}
+
+/** 12 bars, one per month: the share of the province's places in season. */
+function SeasonStrip({ counts, total, currentMonth, province }) {
+  const max = Math.max(1, total);
+  return (
+    <figure className="mt-5">
+      <figcaption className="text-[13px] font-medium text-surface-600 dark:text-slate-400">Places in season, by month</figcaption>
+      <div
+        className="mt-2 grid grid-cols-12 items-end gap-[2px]"
+        role="img"
+        aria-label={`${province}: ${counts.map((n, i) => `${MONTH_NAMES[i]} ${n}`).join(', ')} of ${total} places in season`}
+      >
+        {counts.map((n, i) => (
+          <div key={i} className="flex h-12 items-end" title={`${MONTH_NAMES[i]}: ${n} of ${total} places in season`}>
+            <div
+              className={`w-full rounded-t-[4px] ${i + 1 === currentMonth ? 'bg-amber-500' : 'bg-navy-500 dark:bg-navy-300'}`}
+              style={{ height: `${Math.max(n > 0 ? 8 : 2, (n / max) * 100)}%`, opacity: n > 0 ? 1 : 0.25 }}
+            />
+          </div>
+        ))}
+        {MONTH_NAMES.map((m, i) => (
+          <span
+            key={m}
+            aria-hidden="true"
+            className={`text-center text-[11px] ${i + 1 === currentMonth ? 'font-semibold text-navy-900 dark:text-white' : 'text-surface-500 dark:text-slate-500'}`}
+          >
+            {m[0]}
+          </span>
+        ))}
+      </div>
+    </figure>
+  );
+}
+
+function PlaceTile({ place }) {
+  const [failed, setFailed] = useState(false);
+  const src = imageService.getDestinationImageUrl(place.image_path);
+  const facts = [place.difficulty, place.access_type].filter(Boolean).join(' · ');
+  return (
+    <Link
+      to={`/place/${place.id}`}
+      className="tile group relative isolate flex aspect-[4/3] overflow-hidden rounded-[18px] bg-navy-800 focus-visible:outline-offset-4"
+    >
+      {src && !failed ? (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+          className="tile-media absolute inset-0 -z-10 h-full w-full object-cover"
+        />
+      ) : (
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-br from-navy-700 to-navy-900" />
+      )}
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+      <div className="mt-auto w-full min-w-0 p-3 sm:p-4">
+        <h4 className="truncate text-[15px] font-semibold leading-tight text-white sm:text-[16px]">{displayName(place.name)}</h4>
+        {facts && <p className="mt-0.5 text-[12px] text-white/75">{facts}</p>}
+      </div>
+    </Link>
+  );
+}
+
+function ProvinceSection({ data, month }) {
+  const copy = PROVINCE_COPY[data.province] || {};
+  const inSeason = data.month_counts[month - 1];
+  const monthName = MONTH_NAMES[month - 1];
+  const access = Object.entries(data.access_counts)
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([a, n]) => `${n} by ${ACCESS_LABELS[a] || a}`)
+    .join(', ');
 
   return (
-    <div className={theme === 'dark' ? 'bg-navy-900 text-white min-h-screen' : 'bg-surface-50 text-gray-900 min-h-screen'}>
+    <section
+      id={data.province.toLowerCase()}
+      aria-labelledby={`${data.province}-h`}
+      className="scroll-mt-36 border-t border-surface-200 py-12 dark:border-navy-800 sm:py-16"
+    >
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
+        <div className="min-w-0">
+          <h3 id={`${data.province}-h`} className="text-2xl font-semibold tracking-tight text-navy-900 dark:text-white sm:text-3xl">
+            {data.province} Province
+          </h3>
+          {copy.capital && <p className="mt-1 text-[14px] text-surface-500 dark:text-slate-500">Capital: {copy.capital}</p>}
+          {copy.summary && <p className="mt-3 text-[16px] leading-relaxed text-surface-700 dark:text-slate-300">{copy.summary}</p>}
+
+          <dl className="mt-6 grid grid-cols-2 gap-4">
+            <div>
+              <dt className="text-[13px] text-surface-600 dark:text-slate-400">Places listed</dt>
+              <dd className="text-2xl font-semibold text-navy-900 dark:text-white">{data.total}</dd>
+            </div>
+            <div>
+              <dt className="text-[13px] text-surface-600 dark:text-slate-400">Good in {monthName}</dt>
+              <dd className="text-2xl font-semibold text-navy-900 dark:text-white">{inSeason}</dd>
+            </div>
+          </dl>
+
+          <SeasonStrip counts={data.month_counts} total={data.total} currentMonth={month} province={data.province} />
+          {access && <p className="mt-4 text-[14px] leading-relaxed text-surface-600 dark:text-slate-400">Getting there: {access}.</p>}
+
+          <div className="mt-6 flex flex-wrap gap-3">
+            {inSeason > 0 && (
+              <Link
+                to={exploreLink({ province: data.province, month: String(month) })}
+                className="inline-flex min-h-11 items-center rounded-full bg-navy-600 px-5 text-[15px] font-medium text-white hover:bg-navy-700 dark:bg-white dark:text-navy-900 dark:hover:bg-surface-100"
+              >
+                See {inSeason} good in {monthName}
+              </Link>
+            )}
+            <Link
+              to={exploreLink({ province: data.province })}
+              className="inline-flex min-h-11 items-center rounded-full border border-surface-300 px-5 text-[15px] font-medium text-navy-700 hover:bg-surface-100 dark:border-navy-700 dark:text-white dark:hover:bg-navy-800"
+            >
+              All {data.total} places
+            </Link>
+          </div>
+        </div>
+
+        {data.places.length > 0 && (
+          <div className="grid min-w-0 grid-cols-2 gap-3 self-start sm:gap-4">
+            {data.places.map((p) => <PlaceTile key={p.id} place={p} />)}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export default function ExploreNepal() {
+  const [month, setMonth] = useState(() => new Date().getMonth() + 1);
+  const [provinces, setProvinces] = useState(null);
+  const [status, setStatus] = useState('loading');
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch(`${API_URL}/api/places/explore/provinces`, { signal: ctrl.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d) => {
+        setProvinces(d.provinces);
+        setStatus('ready');
+      })
+      .catch((err) => {
+        if (err.name !== 'AbortError') setStatus('error');
+      });
+    return () => ctrl.abort();
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-surface-50 text-gray-900 dark:bg-navy-900 dark:text-white">
       <Seo
         title="Nepal province guide"
-        description="Nepal's seven provinces: climate, culture, languages and major destinations in each, from the Terai plains to Everest."
+        description="Nepal's seven provinces: how many places each has, when they are in season, how you get there and the places worth the trip."
       />
       <Header />
-      
-      {/* Page header */}
-      <section className="mx-auto max-w-6xl px-4 pt-28 pb-4 sm:pt-32 lg:px-0">
+
+      <main className="mx-auto max-w-6xl px-5 pb-20 pt-28 sm:px-6 sm:pt-32">
         <h1 className="text-4xl font-semibold text-navy-900 dark:text-white sm:text-5xl">Nepal, province by province</h1>
         <p className="mt-3 max-w-2xl text-[17px] leading-relaxed text-surface-600 dark:text-slate-400">
-          Seven provinces, three landscapes: Himalaya in the north, green hills in the middle, the Terai plains in the south. Pick a province to see its capital, climate and the places worth the trip.
+          Seven provinces, three landscapes: Himalaya in the north, green hills in the middle, the Terai plains in the south. See when each one is at its best and which places are worth the trip.
         </p>
         <dl className="mt-10 grid max-w-3xl grid-cols-1 gap-6 sm:grid-cols-3">
           {[
@@ -37,1650 +206,48 @@ export default function ExploreNepal() {
             </div>
           ))}
         </dl>
-      </section>
 
-      <div className="py-20 px-4">
-        <div className="max-w-6xl mx-auto">
-
-          {/* Interactive Nepal Map Section */}
-          <div className="mb-20">
-            <div className="mb-10">
-              <h2 className="text-2xl font-semibold text-navy-900 dark:text-white sm:text-3xl">The seven provinces</h2>
-              <p className="mt-2 max-w-2xl text-[15px] text-surface-600 dark:text-slate-400">Select a province on the map or in the list for its overview.</p>
-            </div>
-
-            <div className="max-w-7xl mx-auto">
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
-                {/* Premium Nepal Map Container */}
-                <div className="lg:col-span-2">
-                  <div className="relative bg-gradient-to-br from-white via-gray-50 to-white dark:from-navy-800 dark:via-slate-900 dark:to-slate-800 rounded-3xl p-10 shadow-2xl border border-gray-200 dark:border-navy-700 overflow-hidden">
-                    
-                    {/* Premium Background Pattern */}
-                    <div className="absolute inset-0 opacity-5 dark:opacity-10">
-                      <div className="absolute inset-0" style={{
-                        backgroundImage: `
-                          radial-gradient(circle at 25% 25%, rgba(6, 182, 212, 0.3) 0%, transparent 50%),
-                          radial-gradient(circle at 75% 75%, rgba(59, 130, 246, 0.3) 0%, transparent 50%),
-                          linear-gradient(45deg, transparent 49%, rgba(6, 182, 212, 0.1) 50%, transparent 51%)
-                        `,
-                        backgroundSize: '100px 100px, 150px 150px, 20px 20px'
-                      }}></div>
-                    </div>
-
-                    
-
-
-                    {/* Premium Alternative Grid Map */}
-                    <div className="mb-8">
-                      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                        {Object.entries(nepalProvinces).map(([key, province]) => (
-                          <button
-                            key={key}
-                            onClick={() => setSelectedProvince(selectedProvince === key ? null : key)}
-                            className={`group relative p-5 rounded-2xl text-left transition-all duration-500 border-2 transform hover:scale-105 ${
-                              selectedProvince === key 
-                                ? 'border-navy-500 bg-gradient-to-br from-navy-700 to-navy-700 dark:from-navy-700/30 dark:to-navy-700/30 text-navy-500 dark:text-amber-200 shadow-xl scale-105' 
-                                : 'border-gray-200 dark:border-navy-700 bg-gradient-to-br from-white to-gray-50 dark:from-slate-700 dark:to-slate-800 hover:border-navy-500 dark:hover:border-navy-600 hover:shadow-lg'
-                            }`}
-                          >
-                            {/* Premium Background Effect */}
-                            <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-transparent via-white/50 to-transparent dark:via-slate-700/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-                            
-                            <div className="relative z-10">
-                              <div className="flex items-center gap-3 mb-3">
-                                <div 
-                                  className="w-5 h-5 rounded-full shadow-lg border-2 border-white dark:border-navy-700"
-                                  style={{ backgroundColor: province.color }}
-                                ></div>
-                                <span className="font-bold text-sm">{province.name}</span>
-                              </div>
-                              <div className="space-y-1">
-                                <div className="text-xs text-gray-600 dark:text-gray-400">
-                                  <span className="font-medium">Capital:</span> {province.capital}
-                                </div>
-                                <div className="text-xs text-gray-600 dark:text-gray-400">
-                                  <span className="font-medium">Population:</span> {province.population}
-                                </div>
-                              </div>
-                            </div>
-                            
-                            {/* Selection Indicator */}
-                            {selectedProvince === key && (
-                              <div className="absolute top-2 right-2 w-6 h-6 bg-navy-600 rounded-full flex items-center justify-center">
-                                <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                  <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                                </svg>
-                              </div>
-                            )}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    
-                    {/* Premium Map Legend */}
-                    {/* <div className="bg-gradient-to-r from-gray-50 to-white dark:from-slate-700 dark:to-slate-800 rounded-2xl p-6 border border-gray-200 dark:border-navy-700">
-                      <h4 className="text-lg font-bold mb-4 text-center text-gray-900 dark:text-white">Province Legend </h4>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                        {Object.entries(nepalProvinces).map(([key, province]) => (
-                          <button
-                            key={key}
-                            onClick={() => setSelectedProvince(selectedProvince === key ? null : key)}
-                            className={`group flex items-center gap-3 p-3 rounded-xl text-sm transition-all duration-300 ${
-                              selectedProvince === key 
-                                ? 'bg-gradient-to-r from-navy-700 to-navy-700 dark:from-navy-700/50 dark:to-navy-700/50 text-navy-500 dark:text-amber-200 shadow-lg transform scale-105' 
-                                : 'bg-white dark:bg-navy-700 hover:bg-surface-100 dark:hover:bg-slate-600 hover:shadow-md hover:scale-102'
-                            }`}
-                          >
-                            <div 
-                              className="w-4 h-4 rounded-full shadow-md border-2 border-white dark:border-navy-700 group-hover:scale-110 transition-transform duration-300"
-                              style={{ backgroundColor: province.color }}
-                            ></div>
-                            <span className="font-semibold truncate">{province.name}</span>
-                            
-                            {selectedProvince === key && (
-                              <div className="ml-auto w-4 h-4 bg-navy-600 rounded-full flex items-center justify-center">
-                                <div className="w-2 h-2 bg-white rounded-full"></div>
-                              </div>
-                            )}
-                          </button>
-                        ))}
-                      </div>
-                    </div> */}
-                  </div>
-                </div>
-
-                {/* Premium Province Information Panel */}
-                <div className="lg:col-span-1">
-                  <div className="sticky top-8 bg-gradient-to-br from-white via-gray-50 to-white dark:from-navy-800 dark:via-slate-900 dark:to-slate-800 rounded-3xl p-8 shadow-2xl border border-gray-200 dark:border-navy-700 h-full min-h-[600px] overflow-hidden">
-                    
-                    {/* Premium Background Pattern */}
-                    <div className="absolute inset-0 opacity-5 dark:opacity-10">
-                      <div className="absolute inset-0" style={{
-                        backgroundImage: `
-                          radial-gradient(circle at 75% 25%, rgba(6, 182, 212, 0.3) 0%, transparent 50%),
-                          radial-gradient(circle at 25% 75%, rgba(59, 130, 246, 0.3) 0%, transparent 50%)
-                        `,
-                        backgroundSize: '150px 150px, 100px 100px'
-                      }}></div>
-                    </div>
-
-                    <div className="relative z-10 h-full flex flex-col">
-                      {selectedProvince ? (
-                        <div className="flex-1">
-                          {/* Province Header */}
-                          <div className="text-center mb-8">
-                            <div className="inline-flex items-center gap-3 bg-gradient-to-r from-navy-700 to-navy-700 dark:from-navy-700/30 dark:to-navy-700/30 rounded-2xl px-6 py-3 mb-4 backdrop-blur-sm border border-navy-500 dark:border-navy-500">
-                              <div 
-                                className="w-4 h-4 rounded-full shadow-lg border-2 border-white dark:border-navy-700 animate-pulse"
-                                style={{ backgroundColor: nepalProvinces[selectedProvince].color }}
-                              ></div>
-                              <span className="text-navy-500 dark:text-amber-300 font-bold">Selected Province</span>
-                            </div>
-                            
-                            <h3 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white mb-2">
-                              {nepalProvinces[selectedProvince].name}
-                            </h3>
-                            <p className="text-gray-600 dark:text-gray-400 font-medium">
-                              Explore detailed information below
-                            </p>
-                          </div>
-                          
-                          {/* Province Stats */}
-                          <div className="space-y-4 mb-8">
-                            <div className="bg-gradient-to-r from-white to-gray-50 dark:from-slate-700 dark:to-slate-800 rounded-2xl p-4 border border-gray-200 dark:border-navy-700 shadow-lg">
-                              <div className="flex justify-between items-center">
-                                <div className="flex items-center gap-3">
-                                  <div className="w-10 h-10 bg-gradient-to-br from-navy-600 to-navy-700 rounded-xl flex items-center justify-center">
-                                    <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                      <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-                                    </svg>
-                                  </div>
-                                  <div>
-                                    <span className="text-gray-600 dark:text-gray-400 text-sm font-medium">Capital City</span>
-                                    <div className="font-bold text-lg text-gray-900 dark:text-white">{nepalProvinces[selectedProvince].capital}</div>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                            
-                            <div className="bg-gradient-to-r from-white to-gray-50 dark:from-slate-700 dark:to-slate-800 rounded-2xl p-4 border border-gray-200 dark:border-navy-700 shadow-lg">
-                              <div className="flex justify-between items-center">
-                                <div className="flex items-center gap-3">
-                                  <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-xl flex items-center justify-center">
-                                    <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                      <path fillRule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clipRule="evenodd" />
-                                    </svg>
-                                  </div>
-                                  <div>
-                                    <span className="text-gray-600 dark:text-gray-400 text-sm font-medium">Total Area</span>
-                                    <div className="font-bold text-lg text-gray-900 dark:text-white">{nepalProvinces[selectedProvince].area}</div>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                            
-                            <div className="bg-gradient-to-r from-white to-gray-50 dark:from-slate-700 dark:to-slate-800 rounded-2xl p-4 border border-gray-200 dark:border-navy-700 shadow-lg">
-                              <div className="flex justify-between items-center">
-                                <div className="flex items-center gap-3">
-                                  <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-xl flex items-center justify-center">
-                                    <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                      <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z" />
-                                    </svg>
-                                  </div>
-                                  <div>
-                                    <span className="text-gray-600 dark:text-gray-400 text-sm font-medium">Population</span>
-                                    <div className="font-bold text-lg text-gray-900 dark:text-white">{nepalProvinces[selectedProvince].population}</div>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                          
-                          {/* Province Description */}
-                          <div className="bg-gradient-to-br from-navy-700 to-navy-700 dark:from-navy-700/20 dark:to-navy-700/20 rounded-2xl p-6 border border-navy-500 dark:border-navy-500 mb-8">
-                            <h4 className="text-lg font-bold text-navy-500 dark:text-amber-300 mb-3">About This Province</h4>
-                            <p className="text-gray-700 dark:text-gray-300 text-sm leading-relaxed">
-                              {nepalProvinces[selectedProvince].description}
-                            </p>
-                          </div>
-                          
-                          {/* Call to Action */}
-                          <div className="text-center bg-gradient-to-r from-gray-50 to-white dark:from-slate-700 dark:to-slate-800 rounded-2xl p-6 border border-gray-200 dark:border-navy-700">
-                            <div className="w-12 h-12 bg-gradient-to-br from-navy-600 to-navy-700 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                              <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
-                              </svg>
-                            </div>
-                            <h4 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Detailed Information</h4>
-                            <p className="text-gray-600 dark:text-gray-400 text-sm">
-                              Scroll down to discover comprehensive details about destinations, culture, and attractions in this province.
-                            </p>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex-1 flex items-center justify-center">
-                          <div className="text-center py-12">
-                            <div className="w-20 h-20 bg-gradient-to-br from-navy-700 to-navy-700 dark:from-navy-700/30 dark:to-navy-700/30 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-lg">
-                              <svg className="w-10 h-10 text-navy-600 dark:text-amber-400" fill="currentColor" viewBox="0 0 20 20">
-                                <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-                              </svg>
-                            </div>
-                            <h3 className="text-xl font-bold mb-4 text-gray-900 dark:text-white">Select a Province</h3>
-                            <p className="text-gray-600 dark:text-gray-400 text-sm mb-6 max-w-xs mx-auto leading-relaxed">
-                              Click on any province in the interactive map or use the selection buttons to discover detailed information about Nepal's regions.
-                            </p>
-                            
-                            {/* Quick Stats */}
-                            <div className="grid grid-cols-2 gap-4 max-w-xs mx-auto">
-                              <div className="bg-gradient-to-br from-navy-700 to-navy-700 dark:from-navy-700/20 dark:to-navy-700/20 rounded-xl p-3 border border-navy-500 dark:border-navy-500">
-                                <div className="text-2xl font-bold text-navy-600 dark:text-amber-400">7</div>
-                                <div className="text-xs text-gray-600 dark:text-gray-400">Provinces</div>
-                              </div>
-                              <div className="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-xl p-3 border border-blue-200 dark:border-blue-700">
-                                <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">77</div>
-                                <div className="text-xs text-gray-600 dark:text-gray-400">Districts</div>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Ultra Premium Complete Guide to Province */}
-          {selectedProvince && (
-            <div className="mb-32 relative overflow-hidden">
-              {/* Premium Background Pattern */}
-              <div className="absolute inset-0 opacity-5 dark:opacity-10">
-                <div className="absolute inset-0" style={{
-                  backgroundImage: `
-                    radial-gradient(circle at 25% 25%, rgba(6, 182, 212, 0.4) 0%, transparent 50%),
-                    radial-gradient(circle at 75% 75%, rgba(59, 130, 246, 0.4) 0%, transparent 50%),
-                    radial-gradient(circle at 50% 10%, rgba(16, 185, 129, 0.3) 0%, transparent 50%)
-                  `,
-                  backgroundSize: '800px 800px, 600px 600px, 1000px 1000px'
-                }}></div>
-              </div>
-
-              <div className="relative z-10 max-w-7xl mx-auto">
-                <div className="bg-gradient-to-br from-white via-gray-50 to-white dark:from-navy-800 dark:via-slate-900 dark:to-slate-800 rounded-3xl p-12 shadow-2xl border-2 border-gray-200 dark:border-navy-700 overflow-hidden">
-                  
-                  {/* Premium Floating Elements */}
-                  <div className="absolute -top-20 -left-20 w-40 h-40 bg-gradient-to-br from-amber-400/20 to-navy-700/20 rounded-full blur-3xl animate-pulse"></div>
-                  <div className="absolute -bottom-20 -right-20 w-60 h-60 bg-gradient-to-br from-blue-400/15 to-indigo-400/15 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }}></div>
-                  <div className="absolute top-10 right-10 w-32 h-32 bg-gradient-to-br from-navy-600/10 to-amber-400/10 rounded-full blur-2xl animate-pulse" style={{ animationDelay: '4s' }}></div>
-
-                  <div className="relative z-10">
-                    {/* Ultra Premium Header */}
-                    <div className="text-center mb-16">
-                      <div className="inline-flex items-center gap-4 bg-gradient-to-r from-navy-700 to-navy-700 dark:from-navy-700/50 dark:to-navy-700/50 rounded-full px-10 py-5 mb-8 backdrop-blur-sm border-2 border-navy-500 dark:border-navy-500 shadow-2xl">
-                        <div className="w-4 h-4 bg-gradient-to-r from-navy-600 to-navy-700 rounded-full animate-pulse"></div>
-                        <span className="text-navy-500 dark:text-amber-300 font-semibold text-xl">Province Guide</span>
-                        <div className="w-4 h-4 bg-gradient-to-r from-navy-600 to-navy-600 rounded-full animate-pulse" style={{ animationDelay: '1s' }}></div>
-                      </div>
-                      
-                      <h3 className="text-4xl md:text-6xl lg:text-7xl font-semibold mb-8 leading-tight">
-                        <span className="text-gray-900 dark:text-white">Complete Guide to</span>
-                        <br />
-                        <span className="text-navy-900 dark:text-white">
-                          {nepalProvinces[selectedProvince].name}
-                        </span>
-                      </h3>
-                      
-                      <p className="text-xl text-gray-600 dark:text-gray-300 max-w-4xl mx-auto leading-relaxed">
-                        Discover comprehensive information about this remarkable province, from cultural heritage 
-                        to major destinations and everything in between.
-                      </p>
-                    </div>
-
-                    {/* Ultra Premium Province Overview Grid */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 mb-16">
-                      
-                      {/* Province Overview Card */}
-                      <div className="group relative bg-gradient-to-br from-white to-navy-800 dark:from-slate-700 dark:to-navy-800/20 rounded-3xl p-10 shadow-2xl hover:shadow-3xl transition-all duration-700 hover:scale-105 transform-gpu border-2 border-navy-500 dark:border-navy-500 overflow-hidden">
-                        
-                        {/* Premium Background Effects */}
-                        <div className="absolute -top-10 -right-10 w-32 h-32 bg-gradient-to-br from-amber-400/20 to-navy-700/20 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-1000"></div>
-                        <div className="absolute -bottom-5 -left-5 w-24 h-24 bg-gradient-to-br from-navy-600/15 to-amber-400/15 rounded-full blur-xl group-hover:scale-125 transition-transform duration-1000"></div>
-                        
-                        <div className="relative z-10">
-                          {/* Premium Header */}
-                          <div className="flex items-center gap-4 mb-8">
-                            <div className="w-16 h-16 bg-gradient-to-br from-navy-600 to-navy-700 rounded-3xl flex items-center justify-center shadow-2xl group-hover:scale-110 group-hover:rotate-6 transition-all duration-500">
-                              <svg className="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-                              </svg>
-                            </div>
-                            <div>
-                              <h4 className="text-2xl font-semibold text-gray-900 dark:text-white">Province Overview</h4>
-                              <p className="text-navy-600 dark:text-amber-400 font-semibold">Essential Information</p>
-                            </div>
-                          </div>
-                          
-                          {/* Premium Stats Grid */}
-                          <div className="space-y-6">
-                            <div className="flex items-center justify-between p-4 bg-gradient-to-r from-navy-700 to-navy-700 dark:from-navy-700/30 dark:to-navy-700/30 rounded-2xl border border-navy-500 dark:border-navy-500">
-                              <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 bg-gradient-to-br from-navy-600 to-navy-700 rounded-xl flex items-center justify-center">
-                                  <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-                                  </svg>
-                                </div>
-                                <span className="font-bold text-gray-600 dark:text-gray-300">Capital City</span>
-                              </div>
-                              <span className="font-semibold text-xl text-gray-900 dark:text-white">{nepalProvinces[selectedProvince].capital}</span>
-                            </div>
-                            
-                            <div className="flex items-center justify-between p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/30 dark:to-indigo-900/30 rounded-2xl border border-blue-200 dark:border-blue-700">
-                              <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-xl flex items-center justify-center">
-                                  <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fillRule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clipRule="evenodd" />
-                                  </svg>
-                                </div>
-                                <span className="font-bold text-gray-600 dark:text-gray-300">Total Area</span>
-                              </div>
-                              <span className="font-semibold text-xl text-gray-900 dark:text-white">{nepalProvinces[selectedProvince].area}</span>
-                            </div>
-                            
-                            <div className="flex items-center justify-between p-4 bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/30 dark:to-pink-900/30 rounded-2xl border border-purple-200 dark:border-purple-700">
-                              <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-xl flex items-center justify-center">
-                                  <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                    <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z" />
-                                  </svg>
-                                </div>
-                                <span className="font-bold text-gray-600 dark:text-gray-300">Population</span>
-                              </div>
-                              <span className="font-semibold text-xl text-gray-900 dark:text-white">{nepalProvinces[selectedProvince].population}</span>
-                            </div>
-                          </div>
-
-                          {/* Districts Section */}
-                          {nepalProvinces[selectedProvince].districts && (
-                            <div className="mt-8">
-                              <h5 className="font-bold text-gray-900 dark:text-white mb-4 text-lg">Districts</h5>
-                              <div className="flex flex-wrap gap-2">
-                                {nepalProvinces[selectedProvince].districts.map((district, idx) => (
-                                  <span key={idx} className="px-4 py-2 bg-gradient-to-r from-navy-700 to-navy-700 dark:from-navy-700/50 dark:to-navy-700/50 text-navy-500 dark:text-amber-300 rounded-full text-sm font-semibold border border-navy-500 dark:border-navy-500 hover:scale-105 transition-transform duration-300">
-                                    {district}
-                                  </span>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Cultural & Geographic Info Card */}
-                      <div className="group relative bg-gradient-to-br from-white to-blue-50 dark:from-slate-700 dark:to-blue-900/20 rounded-3xl p-10 shadow-2xl hover:shadow-3xl transition-all duration-700 hover:scale-105 transform-gpu border-2 border-blue-200 dark:border-blue-700 overflow-hidden">
-                        
-                        {/* Premium Background Effects */}
-                        <div className="absolute -top-10 -right-10 w-32 h-32 bg-gradient-to-br from-blue-400/20 to-indigo-400/20 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-1000"></div>
-                        <div className="absolute -bottom-5 -left-5 w-24 h-24 bg-gradient-to-br from-indigo-400/15 to-blue-400/15 rounded-full blur-xl group-hover:scale-125 transition-transform duration-1000"></div>
-                        
-                        <div className="relative z-10">
-                          {/* Premium Header */}
-                          <div className="flex items-center gap-4 mb-8">
-                            <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-3xl flex items-center justify-center shadow-2xl group-hover:scale-110 group-hover:rotate-6 transition-all duration-500">
-                              <svg className="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-6-3a2 2 0 11-4 0 2 2 0 014 0zm-2 4a5 5 0 00-4.546 2.916A5.986 5.986 0 0010 16a5.986 5.986 0 004.546-2.084A5 5 0 0010 11z" clipRule="evenodd" />
-                              </svg>
-                            </div>
-                            <div>
-                              <h4 className="text-2xl font-semibold text-gray-900 dark:text-white">Cultural & Geographic Info</h4>
-                              <p className="text-blue-600 dark:text-blue-400 font-semibold">Heritage & Environment</p>
-                            </div>
-                          </div>
-                          
-                          {/* Premium Info Grid */}
-                          <div className="space-y-6">
-                            {nepalProvinces[selectedProvince].languages && (
-                              <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/30 dark:to-indigo-900/30 rounded-2xl border border-blue-200 dark:border-blue-700">
-                                <div className="flex items-center gap-3 mb-2">
-                                  <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-lg flex items-center justify-center">
-                                    <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                      <path fillRule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clipRule="evenodd" />
-                                    </svg>
-                                  </div>
-                                  <span className="font-bold text-gray-900 dark:text-white">Languages</span>
-                                </div>
-                                <p className="text-gray-700 dark:text-gray-300 text-sm leading-relaxed">
-                                  {nepalProvinces[selectedProvince].languages.join(", ")}
-                                </p>
-                              </div>
-                            )}
-                            
-                            {nepalProvinces[selectedProvince].climate && (
-                              <div className="p-4 bg-gradient-to-r from-green-50 to-success dark:from-green-900/30 dark:to-success/30 rounded-2xl border border-green-200 dark:border-green-700">
-                                <div className="flex items-center gap-3 mb-2">
-                                  <div className="w-8 h-8 bg-gradient-to-br from-green-500 to-success rounded-lg flex items-center justify-center">
-                                    <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                      <path fillRule="evenodd" d="M10 2a4 4 0 00-4 4v1H5a1 1 0 00-.994.89l-1 9A1 1 0 004 18h12a1 1 0 00.994-1.11l-1-9A1 1 0 0015 7h-1V6a4 4 0 00-4-4zm2 5V6a2 2 0 10-4 0v1h4zm-6 3a1 1 0 112 0 1 1 0 01-2 0zm7-1a1 1 0 100 2 1 1 0 000-2z" clipRule="evenodd" />
-                                    </svg>
-                                  </div>
-                                  <span className="font-bold text-gray-900 dark:text-white">Climate</span>
-                                </div>
-                                <p className="text-gray-700 dark:text-gray-300 text-sm leading-relaxed">
-                                  {nepalProvinces[selectedProvince].climate}
-                                </p>
-                              </div>
-                            )}
-                            
-                            {nepalProvinces[selectedProvince].economy && (
-                              <div className="p-4 bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/30 dark:to-orange-900/30 rounded-2xl border border-amber-200 dark:border-amber-700">
-                                <div className="flex items-center gap-3 mb-2">
-                                  <div className="w-8 h-8 bg-gradient-to-br from-amber-500 to-orange-500 rounded-lg flex items-center justify-center">
-                                    <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                      <path d="M4 4a2 2 0 00-2 2v1h16V6a2 2 0 00-2-2H4zM18 9H2v5a2 2 0 002 2h12a2 2 0 002-2V9zM4 13a1 1 0 011-1h1a1 1 0 110 2H5a1 1 0 01-1-1zm5-1a1 1 0 100 2h1a1 1 0 100-2H9z" />
-                                    </svg>
-                                  </div>
-                                  <span className="font-bold text-gray-900 dark:text-white">Economy</span>
-                                </div>
-                                <p className="text-gray-700 dark:text-gray-300 text-sm leading-relaxed">
-                                  {nepalProvinces[selectedProvince].economy}
-                                </p>
-                              </div>
-                            )}
-                            
-                            {nepalProvinces[selectedProvince].geography && (
-                              <div className="p-4 bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/30 dark:to-pink-900/30 rounded-2xl border border-purple-200 dark:border-purple-700">
-                                <div className="flex items-center gap-3 mb-2">
-                                  <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-lg flex items-center justify-center">
-                                    <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                      <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-                                    </svg>
-                                  </div>
-                                  <span className="font-bold text-gray-900 dark:text-white">Geography</span>
-                                </div>
-                                <p className="text-gray-700 dark:text-gray-300 text-sm leading-relaxed">
-                                  {nepalProvinces[selectedProvince].geography}
-                                </p>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Ultra Premium About Section */}
-                    <div className="group relative bg-gradient-to-br from-white to-gray-50 dark:from-slate-700 dark:to-slate-800 rounded-3xl p-10 shadow-2xl hover:shadow-3xl transition-all duration-700 border-2 border-gray-200 dark:border-navy-700 mb-16 overflow-hidden">
-                      
-                      {/* Premium Background Effects */}
-                      <div className="absolute -top-10 -right-10 w-40 h-40 bg-gradient-to-br from-gray-400/10 to-slate-400/10 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-1000"></div>
-                      <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-gradient-to-br from-slate-400/5 to-gray-400/5 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-1000"></div>
-                      
-                      <div className="relative z-10">
-                        {/* Premium Header */}
-                        <div className="flex items-center gap-4 mb-8">
-                          <div className="w-16 h-16 bg-gradient-to-br from-gray-600 to-slate-700 rounded-3xl flex items-center justify-center shadow-2xl group-hover:scale-110 group-hover:rotate-6 transition-all duration-500">
-                            <svg className="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 20 20">
-                              <path d="M9 4.804A7.968 7.968 0 005.5 4c-1.255 0-2.443.29-3.5.804v10A7.969 7.969 0 015.5 14c1.669 0 3.218.51 4.5 1.385A7.962 7.962 0 0114.5 14c1.255 0 2.443.29 3.5.804v-10A7.968 7.968 0 0014.5 4c-1.255 0-2.443.29-3.5.804V12a1 1 0 11-2 0V4.804z" />
-                            </svg>
-                          </div>
-                          <div>
-                            <h4 className="text-3xl font-semibold text-gray-900 dark:text-white">About {nepalProvinces[selectedProvince].name}</h4>
-                            <p className="text-gray-600 dark:text-gray-400 font-semibold">Province Description</p>
-                          </div>
-                        </div>
-                        
-                        <div className="bg-gradient-to-r from-gray-50 to-slate-50 dark:from-slate-600 dark:to-slate-700 rounded-2xl p-8 border border-gray-200 dark:border-navy-700">
-                          <p className="text-gray-800 dark:text-gray-200 text-lg leading-relaxed mb-6">
-                            {nepalProvinces[selectedProvince].description}
-                          </p>
-                          
-                          {nepalProvinces[selectedProvince].culture && (
-                            <div className="border-t border-gray-200 dark:border-navy-700 pt-6">
-                              <h5 className="text-xl font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-3">
-                                <div className="w-8 h-8 bg-gradient-to-br from-navy-600 to-navy-700 rounded-lg flex items-center justify-center">
-                                  <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-6-3a2 2 0 11-4 0 2 2 0 014 0zm-2 4a5 5 0 00-4.546 2.916A5.986 5.986 0 0010 16a5.986 5.986 0 004.546-2.084A5 5 0 0010 11z" clipRule="evenodd" />
-                                  </svg>
-                                </div>
-                                Cultural Heritage
-                              </h5>
-                              <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
-                                {nepalProvinces[selectedProvince].culture}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Ultra Premium Major Destinations Section */}
-                    <div className="group relative bg-gradient-to-br from-white to-navy-800 dark:from-slate-700 dark:to-navy-800/20 rounded-3xl p-10 shadow-2xl border-2 border-navy-500 dark:border-navy-500 overflow-hidden">
-                      
-                      {/* Premium Background Effects */}
-                      <div className="absolute -top-20 -right-20 w-40 h-40 bg-gradient-to-br from-amber-400/20 to-navy-700/20 rounded-full blur-3xl animate-pulse"></div>
-                      <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-gradient-to-br from-navy-600/15 to-amber-400/15 rounded-full blur-2xl animate-pulse" style={{ animationDelay: '2s' }}></div>
-                      
-                      <div className="relative z-10">
-                        {/* Premium Header */}
-                        <div className="text-center mb-12">
-                          <div className="inline-flex items-center gap-4 bg-gradient-to-r from-navy-700 to-navy-700 dark:from-navy-700/50 dark:to-navy-700/50 rounded-full px-8 py-4 mb-6 backdrop-blur-sm border border-navy-500 dark:border-navy-500 shadow-xl">
-                            <div className="w-3 h-3 bg-gradient-to-r from-navy-600 to-navy-700 rounded-full animate-pulse"></div>
-                            <span className="text-navy-500 dark:text-amber-300 font-bold">Major Destinations</span>
-                            <div className="w-3 h-3 bg-gradient-to-r from-navy-600 to-navy-600 rounded-full animate-pulse" style={{ animationDelay: '1s' }}></div>
-                          </div>
-                          
-                          <h4 className="text-3xl md:text-4xl font-semibold text-gray-900 dark:text-white mb-4">
-                            Explore {nepalProvinces[selectedProvince].name}
-                          </h4>
-                          <p className="text-gray-600 dark:text-gray-400 text-lg">
-                            Discover the most remarkable destinations this province has to offer
-                          </p>
-                        </div>
-                        
-                        {/* Ultra Premium Destinations Grid */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                          {nepalProvinces[selectedProvince].majorDestinations.map((destination, index) => (
-                            <div key={index} className="group relative bg-gradient-to-br from-white to-gray-50 dark:from-slate-600 dark:to-slate-700 rounded-3xl p-8 shadow-xl hover:shadow-2xl transition-all duration-500 hover:scale-105 transform-gpu border-2 border-gray-200 dark:border-slate-500 overflow-hidden">
-                              
-                              {/* Premium Background Effects */}
-                              <div className="absolute -top-5 -right-5 w-20 h-20 bg-gradient-to-br from-amber-400/10 to-navy-700/10 rounded-full blur-xl group-hover:scale-150 transition-transform duration-1000"></div>
-                              
-                              <div className="relative z-10">
-                                {/* Destination Header */}
-                                <div className="flex items-start justify-between mb-6">
-                                  <div className="flex-1">
-                                    <h5 className="text-2xl font-semibold text-gray-900 dark:text-white mb-2">{destination.name}</h5>
-                                    <div className="flex items-center gap-3 mb-3">
-                                      <span className="px-4 py-2 bg-gradient-to-r from-navy-700 to-navy-700 dark:from-navy-700/50 dark:to-navy-700/50 text-navy-500 dark:text-amber-300 rounded-full text-sm font-bold border border-navy-500 dark:border-navy-500">
-                                        {destination.type}
-                                      </span>
-                                      <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
-                                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                                          <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-                                        </svg>
-                                        <span className="font-semibold">{destination.elevation}</span>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                                
-                                {/* Description */}
-                                <p className="text-gray-700 dark:text-gray-300 text-base leading-relaxed mb-6">
-                                  {destination.description}
-                                </p>
-                                
-                                {/* Key Highlights */}
-                                <div className="bg-gradient-to-r from-gray-50 to-slate-50 dark:from-slate-500 dark:to-slate-600 rounded-2xl p-6 border border-gray-200 dark:border-slate-500">
-                                  <h6 className="font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                                    <div className="w-6 h-6 bg-gradient-to-br from-navy-600 to-navy-700 rounded-lg flex items-center justify-center">
-                                      <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fillRule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clipRule="evenodd" />
-                                      </svg>
-                                    </div>
-                                    Key Highlights
-                                  </h6>
-                                  <div className="grid grid-cols-2 gap-3">
-                                    {destination.highlights.map((highlight, idx) => (
-                                      <div key={idx} className="flex items-center gap-3 text-sm">
-                                        <div className="w-2 h-2 bg-gradient-to-r from-navy-600 to-navy-700 rounded-full"></div>
-                                        <span className="text-gray-700 dark:text-gray-300 font-medium">{highlight}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Nepal's Three Regions Section - Ultra Professional */}
-          <div id="regions" className="mb-32 relative overflow-hidden">
-            {/* Premium Background Pattern */}
-            <div className="absolute inset-0 opacity-5 dark:opacity-10">
-              <div className="absolute inset-0" style={{
-                backgroundImage: `
-                  radial-gradient(circle at 20% 20%, rgba(6, 182, 212, 0.4) 0%, transparent 50%),
-                  radial-gradient(circle at 80% 80%, rgba(59, 130, 246, 0.4) 0%, transparent 50%),
-                  radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.3) 0%, transparent 50%)
-                `,
-                backgroundSize: '800px 800px, 600px 600px, 1000px 1000px'
-              }}></div>
-            </div>
-
-            <div className="relative z-10">
-              {/* Ultra Premium Header */}
-              <div className="text-center mb-20">
-                <div className="inline-flex items-center gap-4 bg-gradient-to-r from-navy-700 via-navy-600 to-blue-100 dark:from-navy-700/50 dark:via-navy-600/50 dark:to-blue-900/50 rounded-full px-10 py-5 mb-10 backdrop-blur-sm border-2 border-navy-500 dark:border-navy-500 shadow-2xl">
-                  <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 bg-gradient-to-r from-navy-600 to-navy-700 rounded-full animate-pulse"></div>
-                    <div className="w-3 h-3 bg-gradient-to-r from-navy-600 to-blue-500 rounded-full animate-pulse" style={{ animationDelay: '0.5s' }}></div>
-                    <div className="w-2 h-2 bg-gradient-to-r from-blue-500 to-navy-600 rounded-full animate-pulse" style={{ animationDelay: '1s' }}></div>
-                  </div>
-                  <span className="text-navy-500 dark:text-amber-300 font-semibold text-xl">Nepal's Geography</span>
-                  <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 bg-gradient-to-r from-blue-500 to-navy-600 rounded-full animate-pulse" style={{ animationDelay: '1.5s' }}></div>
-                    <div className="w-3 h-3 bg-gradient-to-r from-navy-600 to-blue-500 rounded-full animate-pulse" style={{ animationDelay: '2s' }}></div>
-                    <div className="w-4 h-4 bg-gradient-to-r from-navy-600 to-navy-700 rounded-full animate-pulse" style={{ animationDelay: '2.5s' }}></div>
-                  </div>
-                </div>
-                
-                <h2 className="text-5xl md:text-7xl lg:text-8xl font-semibold mb-10 leading-tight">
-                  <span className="text-navy-900 dark:text-white">
-                    Three Distinct
-                  </span>
-                  <br />
-                  <span className="text-gray-900 dark:text-white">Regions</span>
-                </h2>
-                
-                <p className="text-xl md:text-2xl text-gray-600 dark:text-gray-300 max-w-5xl mx-auto leading-relaxed mb-12">
-                  Nepal's extraordinary geography creates a vertical world spanning from the world's highest peaks 
-                  to fertile tropical plains, forming three distinct ecological and cultural zones that showcase 
-                  the planet's most dramatic elevation changes within a single nation.
-                </p>
-
-                {/* Elevation Indicator */}
-                <div className="flex flex-col sm:flex-row gap-6 justify-center items-center">
-                  <div className="flex items-center gap-3 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-2xl px-6 py-3 border border-blue-200 dark:border-blue-700">
-                    <div className="w-3 h-3 bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full animate-pulse"></div>
-                    <span className="text-blue-700 dark:text-blue-300 font-bold text-sm">8,848m - 60m Elevation Range</span>
-                  </div>
-                  <div className="hidden sm:block w-2 h-2 bg-gray-400 rounded-full"></div>
-                  <div className="flex items-center gap-3 bg-gradient-to-r from-green-50 to-success dark:from-green-900/20 dark:to-success/20 rounded-2xl px-6 py-3 border border-green-200 dark:border-green-700">
-                    <div className="w-3 h-3 bg-gradient-to-r from-green-500 to-success rounded-full animate-pulse"></div>
-                    <span className="text-green-700 dark:text-green-300 font-bold text-sm">3 Unique Ecosystems</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Ultra Premium Region Cards */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 mb-20">
-                {/* Himalayan Region - Ultra Premium */}
-                <div className="group relative bg-gradient-to-br from-white via-blue-50 to-indigo-50 dark:from-navy-800 dark:via-blue-900/20 dark:to-indigo-900/20 rounded-3xl overflow-hidden shadow-2xl hover:shadow-3xl transition-all duration-700 hover:scale-105 transform-gpu border-2 border-blue-200 dark:border-blue-700">
-                  
-                  {/* Premium Background Effects */}
-                  <div className="absolute inset-0 bg-gradient-to-br from-blue-600/5 via-indigo-600/5 to-purple-600/5 opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
-                  <div className="absolute -top-20 -right-20 w-40 h-40 bg-gradient-to-br from-blue-400/20 to-indigo-400/20 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-1000"></div>
-                  
-                  {/* Hero Image Section */}
-                  <div className="relative h-80 bg-gradient-to-br from-blue-600 via-indigo-700 to-purple-800 flex items-center justify-center overflow-hidden">
-                    {/* Animated Background Pattern */}
-                    <div className="absolute inset-0 opacity-20">
-                      <div className="absolute inset-0" style={{
-                        backgroundImage: `
-                          radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.3) 0%, transparent 50%),
-                          radial-gradient(circle at 70% 70%, rgba(255, 255, 255, 0.2) 0%, transparent 50%)
-                        `,
-                        backgroundSize: '100px 100px, 150px 150px',
-                        animation: 'float 6s ease-in-out infinite'
-                      }}></div>
-                    </div>
-                    
-                    {/* Premium Icon Container */}
-                    <div className="relative z-10 w-32 h-32 bg-white/10 backdrop-blur-sm rounded-3xl flex items-center justify-center group-hover:scale-110 group-hover:rotate-3 transition-all duration-500 border border-white/20 shadow-2xl">
-                      <div className="text-9xl group-hover:scale-110 transition-transform duration-500 filter drop-shadow-2xl">🏔️</div>
-                    </div>
-                    
-                    {/* Floating Elements */}
-                    <div className="absolute top-6 left-6 w-4 h-4 bg-white/30 rounded-full animate-pulse"></div>
-                    <div className="absolute top-12 right-8 w-3 h-3 bg-white/20 rounded-full animate-pulse" style={{ animationDelay: '1s' }}></div>
-                    <div className="absolute bottom-8 left-12 w-2 h-2 bg-white/40 rounded-full animate-pulse" style={{ animationDelay: '2s' }}></div>
-                    
-                    {/* Premium Gradient Overlays */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent"></div>
-                    <div className="absolute inset-0 bg-gradient-to-br from-transparent via-transparent to-black/20"></div>
-                    
-                    {/* Region Info Badge */}
-                    <div className="absolute bottom-6 left-6 bg-white/20 backdrop-blur-md rounded-2xl px-6 py-3 border border-white/30">
-                      <h3 className="text-2xl font-semibold text-white mb-1">Himalayan Region</h3>
-                      <p className="text-white/90 text-sm font-semibold">Above 4,877m elevation</p>
-                    </div>
-                    
-                    {/* Elevation Indicator */}
-                    <div className="absolute top-6 right-6 bg-white/20 backdrop-blur-md rounded-xl px-4 py-2 border border-white/30">
-                      <div className="text-white font-bold text-lg">8,848m</div>
-                      <div className="text-white/80 text-xs">Peak Elevation</div>
-                    </div>
-                  </div>
-
-                  {/* Premium Content Section */}
-                  <div className="relative z-10 p-8">
-                    <div className="flex items-center gap-3 mb-6">
-                      <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center shadow-lg">
-                        <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-                        </svg>
-                      </div>
-                      <div>
-                        <h4 className="text-2xl font-semibold text-gray-900 dark:text-white">Mountain Adventures</h4>
-                        <p className="text-blue-600 dark:text-blue-400 font-semibold text-sm">World's Highest Peaks</p>
-                      </div>
-                    </div>
-                    
-                    <p className="text-gray-700 dark:text-gray-300 text-base leading-relaxed mb-8">
-                      Home to 8 of the world's 14 highest peaks including Mount Everest. Experience world-class 
-                      trekking, mountaineering, and authentic Sherpa culture in the planet's most dramatic landscape.
-                    </p>
-                    
-                    {/* Premium Feature List */}
-                    <div className="grid grid-cols-2 gap-4 mb-6">
-                      {[
-                        { icon: "🏔️", text: "Mount Everest (8,848m)", color: "from-blue-500 to-indigo-500" },
-                        { icon: "🥾", text: "Annapurna Circuit", color: "from-indigo-500 to-purple-500" },
-                        { icon: "🏘️", text: "Sherpa Villages", color: "from-purple-500 to-blue-500" },
-                        { icon: "🏞️", text: "Alpine Lakes", color: "from-blue-500 to-navy-700" }
-                      ].map((item, idx) => (
-                        <div key={idx} className="flex items-center gap-3 p-3 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-xl border border-blue-200 dark:border-blue-700 hover:scale-105 transition-transform duration-300">
-                          <div className={`w-8 h-8 bg-gradient-to-r ${item.color} rounded-lg flex items-center justify-center text-white text-sm shadow-lg`}>
-                            {item.icon}
-                          </div>
-                          <span className="text-gray-800 dark:text-gray-200 font-semibold text-sm">{item.text}</span>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Premium Stats */}
-                    <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-2xl p-4 border border-blue-200 dark:border-blue-700">
-                      <div className="grid grid-cols-3 gap-4 text-center">
-                        <div>
-                          <div className="text-2xl font-semibold text-blue-600 dark:text-blue-400">14</div>
-                          <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">8000m+ Peaks</div>
-                        </div>
-                        <div>
-                          <div className="text-2xl font-semibold text-indigo-600 dark:text-indigo-400">-60°C</div>
-                          <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">Min Temp</div>
-                        </div>
-                        <div>
-                          <div className="text-2xl font-semibold text-purple-600 dark:text-purple-400">50+</div>
-                          <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">Glaciers</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Hilly Region - Ultra Premium */}
-                <div className="group relative bg-gradient-to-br from-white via-green-50 to-success dark:from-navy-800 dark:via-green-900/20 dark:to-success/20 rounded-3xl overflow-hidden shadow-2xl hover:shadow-3xl transition-all duration-700 hover:scale-105 transform-gpu border-2 border-green-200 dark:border-green-700">
-                  
-                  {/* Premium Background Effects */}
-                  <div className="absolute inset-0 bg-gradient-to-br from-green-600/5 via-success/5 to-navy-700/5 opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
-                  <div className="absolute -top-20 -right-20 w-40 h-40 bg-gradient-to-br from-green-400/20 to-success/20 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-1000"></div>
-                  
-                  {/* Hero Image Section */}
-                  <div className="relative h-80 bg-gradient-to-br from-green-600 via-success to-navy-800 flex items-center justify-center overflow-hidden">
-                    {/* Animated Background Pattern */}
-                    <div className="absolute inset-0 opacity-20">
-                      <div className="absolute inset-0" style={{
-                        backgroundImage: `
-                          radial-gradient(circle at 40% 40%, rgba(255, 255, 255, 0.3) 0%, transparent 50%),
-                          radial-gradient(circle at 60% 60%, rgba(255, 255, 255, 0.2) 0%, transparent 50%)
-                        `,
-                        backgroundSize: '120px 120px, 180px 180px',
-                        animation: 'float 8s ease-in-out infinite reverse'
-                      }}></div>
-                    </div>
-                    
-                    {/* Premium Icon Container */}
-                    <div className="relative z-10 w-32 h-32 bg-white/10 backdrop-blur-sm rounded-3xl flex items-center justify-center group-hover:scale-110 group-hover:rotate-3 transition-all duration-500 border border-white/20 shadow-2xl">
-                      <div className="text-9xl group-hover:scale-110 transition-transform duration-500 filter drop-shadow-2xl">⛰️</div>
-                    </div>
-                    
-                    {/* Floating Elements */}
-                    <div className="absolute top-8 left-8 w-3 h-3 bg-white/30 rounded-full animate-pulse" style={{ animationDelay: '0.5s' }}></div>
-                    <div className="absolute top-16 right-6 w-4 h-4 bg-white/20 rounded-full animate-pulse" style={{ animationDelay: '1.5s' }}></div>
-                    <div className="absolute bottom-10 left-10 w-2 h-2 bg-white/40 rounded-full animate-pulse" style={{ animationDelay: '2.5s' }}></div>
-                    
-                    {/* Premium Gradient Overlays */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent"></div>
-                    <div className="absolute inset-0 bg-gradient-to-br from-transparent via-transparent to-black/20"></div>
-                    
-                    {/* Region Info Badge */}
-                    <div className="absolute bottom-6 left-6 bg-white/20 backdrop-blur-md rounded-2xl px-6 py-3 border border-white/30">
-                      <h3 className="text-2xl font-semibold text-white mb-1">Hilly Region</h3>
-                      <p className="text-white/90 text-sm font-semibold">610m - 4,877m elevation</p>
-                    </div>
-                    
-                    {/* Elevation Indicator */}
-                    <div className="absolute top-6 right-6 bg-white/20 backdrop-blur-md rounded-xl px-4 py-2 border border-white/30">
-                      <div className="text-white font-bold text-lg">1,400m</div>
-                      <div className="text-white/80 text-xs">Avg Elevation</div>
-                    </div>
-                  </div>
-
-                  {/* Premium Content Section */}
-                  <div className="relative z-10 p-8">
-                    <div className="flex items-center gap-3 mb-6">
-                      <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-success rounded-2xl flex items-center justify-center shadow-lg">
-                        <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
-                          <path d="M9 4.804A7.968 7.968 0 005.5 4c-1.255 0-2.443.29-3.5.804v10A7.969 7.969 0 015.5 14c1.669 0 3.218.51 4.5 1.385A7.962 7.962 0 0114.5 14c1.255 0 2.443.29 3.5.804v-10A7.968 7.968 0 0014.5 4c-1.255 0-2.443.29-3.5.804V12a1 1 0 11-2 0V4.804z" />
-                        </svg>
-                      </div>
-                      <div>
-                        <h4 className="text-2xl font-semibold text-gray-900 dark:text-white">Cultural Heritage</h4>
-                        <p className="text-green-600 dark:text-green-400 font-semibold text-sm">Nepal's Cultural Heart</p>
-                      </div>
-                    </div>
-                    
-                    <p className="text-gray-700 dark:text-gray-300 text-base leading-relaxed mb-8">
-                      Rolling hills dotted with ancient temples, traditional villages, and terraced farms. 
-                      The cultural heart of Nepal featuring the historic Kathmandu Valley and UNESCO World Heritage sites.
-                    </p>
-                    
-                    {/* Premium Feature List */}
-                    <div className="grid grid-cols-2 gap-4 mb-6">
-                      {[
-                        { icon: "🏛️", text: "Kathmandu Valley", color: "from-green-500 to-success" },
-                        { icon: "🏞️", text: "Pokhara Lakes", color: "from-success to-navy-600" },
-                        { icon: "🏺", text: "UNESCO Sites", color: "from-navy-600 to-green-500" },
-                        { icon: "🏔️", text: "Hill Stations", color: "from-green-500 to-navy-700" }
-                      ].map((item, idx) => (
-                        <div key={idx} className="flex items-center gap-3 p-3 bg-gradient-to-r from-green-50 to-success dark:from-green-900/20 dark:to-success/20 rounded-xl border border-green-200 dark:border-green-700 hover:scale-105 transition-transform duration-300">
-                          <div className={`w-8 h-8 bg-gradient-to-r ${item.color} rounded-lg flex items-center justify-center text-white text-sm shadow-lg`}>
-                            {item.icon}
-                          </div>
-                          <span className="text-gray-800 dark:text-gray-200 font-semibold text-sm">{item.text}</span>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Premium Stats */}
-                    <div className="bg-gradient-to-r from-green-50 to-success dark:from-green-900/20 dark:to-success/20 rounded-2xl p-4 border border-green-200 dark:border-green-700">
-                      <div className="grid grid-cols-3 gap-4 text-center">
-                        <div>
-                          <div className="text-2xl font-semibold text-green-600 dark:text-green-400">7</div>
-                          <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">UNESCO Sites</div>
-                        </div>
-                        <div>
-                          <div className="text-2xl font-semibold text-success dark:text-success">125+</div>
-                          <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">Ethnic Groups</div>
-                        </div>
-                        <div>
-                          <div className="text-2xl font-semibold text-navy-600 dark:text-amber-400">30°C</div>
-                          <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">Max Temp</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Terai Region - Ultra Premium */}
-                <div className="group relative bg-gradient-to-br from-white via-amber-50 to-orange-50 dark:from-navy-800 dark:via-amber-900/20 dark:to-orange-900/20 rounded-3xl overflow-hidden shadow-2xl hover:shadow-3xl transition-all duration-700 hover:scale-105 transform-gpu border-2 border-amber-200 dark:border-amber-700">
-                  
-                  {/* Premium Background Effects */}
-                  <div className="absolute inset-0 bg-gradient-to-br from-amber-600/5 via-orange-600/5 to-red-600/5 opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
-                  <div className="absolute -top-20 -right-20 w-40 h-40 bg-gradient-to-br from-amber-400/20 to-orange-400/20 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-1000"></div>
-                  
-                  {/* Hero Image Section */}
-                  <div className="relative h-80 bg-gradient-to-br from-amber-600 via-orange-700 to-red-800 flex items-center justify-center overflow-hidden">
-                    {/* Animated Background Pattern */}
-                    <div className="absolute inset-0 opacity-20">
-                      <div className="absolute inset-0" style={{
-                        backgroundImage: `
-                          radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.3) 0%, transparent 50%),
-                          radial-gradient(circle at 65% 65%, rgba(255, 255, 255, 0.2) 0%, transparent 50%)
-                        `,
-                        backgroundSize: '140px 140px, 200px 200px',
-                        animation: 'float 10s ease-in-out infinite'
-                      }}></div>
-                    </div>
-                    
-                    {/* Premium Icon Container */}
-                    <div className="relative z-10 w-32 h-32 bg-white/10 backdrop-blur-sm rounded-3xl flex items-center justify-center group-hover:scale-110 group-hover:rotate-3 transition-all duration-500 border border-white/20 shadow-2xl">
-                      <div className="text-9xl group-hover:scale-110 transition-transform duration-500 filter drop-shadow-2xl">🌾</div>
-                    </div>
-                    
-                    {/* Floating Elements */}
-                    <div className="absolute top-10 left-6 w-4 h-4 bg-white/30 rounded-full animate-pulse" style={{ animationDelay: '1s' }}></div>
-                    <div className="absolute top-8 right-10 w-3 h-3 bg-white/20 rounded-full animate-pulse" style={{ animationDelay: '2s' }}></div>
-                    <div className="absolute bottom-12 left-8 w-2 h-2 bg-white/40 rounded-full animate-pulse" style={{ animationDelay: '3s' }}></div>
-                    
-                    {/* Premium Gradient Overlays */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent"></div>
-                    <div className="absolute inset-0 bg-gradient-to-br from-transparent via-transparent to-black/20"></div>
-                    
-                    {/* Region Info Badge */}
-                    <div className="absolute bottom-6 left-6 bg-white/20 backdrop-blur-md rounded-2xl px-6 py-3 border border-white/30">
-                      <h3 className="text-2xl font-semibold text-white mb-1">Terai Region</h3>
-                      <p className="text-white/90 text-sm font-semibold">60m - 610m elevation</p>
-                    </div>
-                    
-                    {/* Elevation Indicator */}
-                    <div className="absolute top-6 right-6 bg-white/20 backdrop-blur-md rounded-xl px-4 py-2 border border-white/30">
-                      <div className="text-white font-bold text-lg">200m</div>
-                      <div className="text-white/80 text-xs">Avg Elevation</div>
-                    </div>
-                  </div>
-
-                  {/* Premium Content Section */}
-                  <div className="relative z-10 p-8">
-                    <div className="flex items-center gap-3 mb-6">
-                      <div className="w-12 h-12 bg-gradient-to-br from-amber-500 to-orange-600 rounded-2xl flex items-center justify-center shadow-lg">
-                        <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M4 2a2 2 0 00-2 2v11a3 3 0 106 0V4a2 2 0 00-2-2H4zM1 15a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 01-1 1H2a1 1 0 01-1-1v-2zm13-1a1 1 0 00-1 1v2a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 00-1-1h-2z" clipRule="evenodd" />
-                        </svg>
-                      </div>
-                      <div>
-                        <h4 className="text-2xl font-semibold text-gray-900 dark:text-white">Wildlife & Plains</h4>
-                        <p className="text-amber-600 dark:text-amber-400 font-semibold text-sm">Biodiversity Hotspot</p>
-                      </div>
-                    </div>
-                    
-                    <p className="text-gray-700 dark:text-gray-300 text-base leading-relaxed mb-8">
-                      Fertile lowlands with dense forests and grasslands. Home to rare wildlife including 
-                      Royal Bengal tigers, one-horned rhinos, and Asian elephants in pristine national parks.
-                    </p>
-                    
-                    {/* Premium Feature List */}
-                    <div className="grid grid-cols-2 gap-4 mb-6">
-                      {[
-                        { icon: "🐅", text: "Royal Bengal Tigers", color: "from-amber-500 to-orange-500" },
-                        { icon: "🦏", text: "One-horned Rhinos", color: "from-orange-500 to-red-500" },
-                        { icon: "🐘", text: "Asian Elephants", color: "from-red-500 to-amber-500" },
-                        { icon: "🛕", text: "Lumbini (Buddha's Birthplace)", color: "from-amber-500 to-yellow-500" }
-                      ].map((item, idx) => (
-                        <div key={idx} className="flex items-center gap-3 p-3 bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 rounded-xl border border-amber-200 dark:border-amber-700 hover:scale-105 transition-transform duration-300">
-                          <div className={`w-8 h-8 bg-gradient-to-r ${item.color} rounded-lg flex items-center justify-center text-white text-sm shadow-lg`}>
-                            {item.icon}
-                          </div>
-                          <span className="text-gray-800 dark:text-gray-200 font-semibold text-sm">{item.text}</span>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Premium Stats */}
-                    <div className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 rounded-2xl p-4 border border-amber-200 dark:border-amber-700">
-                      <div className="grid grid-cols-3 gap-4 text-center">
-                        <div>
-                          <div className="text-2xl font-semibold text-amber-600 dark:text-amber-400">12</div>
-                          <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">National Parks</div>
-                        </div>
-                        <div>
-                          <div className="text-2xl font-semibold text-orange-600 dark:text-orange-400">500+</div>
-                          <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">Bird Species</div>
-                        </div>
-                        <div>
-                          <div className="text-2xl font-semibold text-red-600 dark:text-red-400">40°C</div>
-                          <div className="text-xs text-gray-600 dark:text-gray-400 font-medium">Max Temp</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Ultra Premium Comparison Chart */}
-              <div className="bg-gradient-to-br from-white via-gray-50 to-white dark:from-navy-800 dark:via-slate-900 dark:to-slate-800 rounded-3xl p-10 shadow-2xl border-2 border-gray-200 dark:border-navy-700 mb-16">
-                <div className="text-center mb-8">
-                  <h3 className="text-3xl font-semibold text-gray-900 dark:text-white mb-4">Regional Comparison</h3>
-                  <p className="text-gray-600 dark:text-gray-400">Discover the unique characteristics of each region</p>
-                </div>
-                
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b-2 border-gray-200 dark:border-navy-700">
-                        <th className="text-left py-4 px-6 font-semibold text-gray-900 dark:text-white">Characteristic</th>
-                        <th className="text-center py-4 px-6 font-semibold text-blue-600 dark:text-blue-400">Himalayan</th>
-                        <th className="text-center py-4 px-6 font-semibold text-green-600 dark:text-green-400">Hilly</th>
-                        <th className="text-center py-4 px-6 font-semibold text-amber-600 dark:text-amber-400">Terai</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200 dark:divide-slate-600">
-                      <tr className="hover:bg-surface-50 dark:hover:bg-navy-700/50 transition-colors duration-300">
-                        <td className="py-4 px-6 font-semibold text-gray-900 dark:text-white">Elevation Range</td>
-                        <td className="py-4 px-6 text-center text-blue-600 dark:text-blue-400 font-bold">4,877m - 8,848m</td>
-                        <td className="py-4 px-6 text-center text-green-600 dark:text-green-400 font-bold">610m - 4,877m</td>
-                        <td className="py-4 px-6 text-center text-amber-600 dark:text-amber-400 font-bold">60m - 610m</td>
-                      </tr>
-                      <tr className="hover:bg-surface-50 dark:hover:bg-navy-700/50 transition-colors duration-300">
-                        <td className="py-4 px-6 font-semibold text-gray-900 dark:text-white">Climate</td>
-                        <td className="py-4 px-6 text-center text-gray-600 dark:text-gray-400">Alpine/Arctic</td>
-                        <td className="py-4 px-6 text-center text-gray-600 dark:text-gray-400">Temperate</td>
-                        <td className="py-4 px-6 text-center text-gray-600 dark:text-gray-400">Subtropical/Tropical</td>
-                      </tr>
-                      <tr className="hover:bg-surface-50 dark:hover:bg-navy-700/50 transition-colors duration-300">
-                        <td className="py-4 px-6 font-semibold text-gray-900 dark:text-white">Main Attractions</td>
-                        <td className="py-4 px-6 text-center text-gray-600 dark:text-gray-400">Trekking, Mountaineering</td>
-                        <td className="py-4 px-6 text-center text-gray-600 dark:text-gray-400">Culture, Heritage Sites</td>
-                        <td className="py-4 px-6 text-center text-gray-600 dark:text-gray-400">Wildlife, National Parks</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-
-            {/* Add floating animation keyframes */}
-            <style jsx>{`
-              @keyframes float {
-                0%, 100% { transform: translateY(0px) rotate(0deg); }
-                50% { transform: translateY(-10px) rotate(2deg); }
-              }
-            `}</style>
-          </div>
-
-          {/* Ultra Premium Stats Section */}
-          <div className="relative mb-32 overflow-hidden">
-            {/* Premium Background Pattern */}
-            <div className="absolute inset-0 opacity-5 dark:opacity-10">
-              <div className="absolute inset-0" style={{
-                backgroundImage: `
-                  radial-gradient(circle at 25% 25%, rgba(6, 182, 212, 0.4) 0%, transparent 50%),
-                  radial-gradient(circle at 75% 75%, rgba(59, 130, 246, 0.4) 0%, transparent 50%),
-                  radial-gradient(circle at 50% 10%, rgba(16, 185, 129, 0.3) 0%, transparent 50%),
-                  radial-gradient(circle at 50% 90%, rgba(245, 158, 11, 0.3) 0%, transparent 50%)
-                `,
-                backgroundSize: '600px 600px, 800px 800px, 1000px 1000px, 700px 700px'
-              }}></div>
-            </div>
-
-            <div className="relative z-10">
-              {/* Premium Header */}
-              <div className="text-center mb-16">
-                <div className="inline-flex items-center gap-4 bg-gradient-to-r from-navy-700 via-navy-600 to-blue-100 dark:from-navy-700/50 dark:via-navy-600/50 dark:to-blue-900/50 rounded-full px-10 py-5 mb-8 backdrop-blur-sm border-2 border-navy-500 dark:border-navy-500 shadow-2xl">
-                  <div className="w-4 h-4 bg-gradient-to-r from-navy-600 to-navy-700 rounded-full animate-pulse"></div>
-                  <span className="text-navy-500 dark:text-amber-300 font-semibold text-xl">Nepal by Numbers</span>
-                  <div className="w-4 h-4 bg-gradient-to-r from-navy-600 to-blue-500 rounded-full animate-pulse" style={{ animationDelay: '1s' }}></div>
-                </div>
-                
-                <h2 className="text-4xl md:text-6xl lg:text-7xl font-semibold mb-6 leading-tight">
-                  <span className="text-navy-900 dark:text-white">
-                    Incredible
-                  </span>
-                  <br />
-                  <span className="text-gray-900 dark:text-white">Statistics</span>
-                </h2>
-                
-                <p className="text-xl text-gray-600 dark:text-gray-300 max-w-3xl mx-auto leading-relaxed">
-                  Discover the remarkable numbers that define Nepal's extraordinary natural and cultural heritage
-                </p>
-              </div>
-
-              {/* Ultra Premium Stats Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 max-w-6xl mx-auto">
-                
-                {/* UNESCO Sites */}
-                <div className="group relative bg-gradient-to-br from-white via-navy-700 to-navy-700 dark:from-navy-800 dark:via-navy-700/20 dark:to-navy-700/20 rounded-3xl p-8 shadow-2xl hover:shadow-3xl transition-all duration-700 hover:scale-105 transform-gpu border-2 border-navy-500 dark:border-navy-500 overflow-hidden">
-                  
-                  {/* Premium Background Effects */}
-                  <div className="absolute -top-10 -right-10 w-32 h-32 bg-gradient-to-br from-amber-400/20 to-navy-700/20 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-1000"></div>
-                  <div className="absolute -bottom-10 -left-10 w-24 h-24 bg-gradient-to-br from-navy-600/15 to-amber-400/15 rounded-full blur-xl group-hover:scale-125 transition-transform duration-1000"></div>
-                  
-                  <div className="relative z-10 text-center">
-                    {/* Premium Icon */}
-                    <div className="w-20 h-20 bg-gradient-to-br from-navy-600 to-navy-700 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-2xl group-hover:scale-110 group-hover:rotate-3 transition-all duration-500">
-                      <svg className="w-10 h-10 text-white" fill="currentColor" viewBox="0 0 20 20">
-                        <path d="M9 4.804A7.968 7.968 0 005.5 4c-1.255 0-2.443.29-3.5.804v10A7.969 7.969 0 015.5 14c1.669 0 3.218.51 4.5 1.385A7.962 7.962 0 0114.5 14c1.255 0 2.443.29 3.5.804v-10A7.968 7.968 0 0014.5 4c-1.255 0-2.443.29-3.5.804V12a1 1 0 11-2 0V4.804z" />
-                      </svg>
-                    </div>
-                    
-                    {/* Animated Counter */}
-                    <div className="text-5xl md:text-6xl font-semibold text-transparent bg-gradient-to-r from-navy-700 to-navy-700 bg-clip-text mb-3 group-hover:scale-110 transition-transform duration-500">
-                      8
-                    </div>
-                    
-                    <div className="text-gray-700 dark:text-gray-300 font-bold text-lg mb-2">UNESCO Sites</div>
-                    <div className="text-gray-600 dark:text-gray-400 text-sm">World Heritage Recognition</div>
-                    
-                    {/* Premium Progress Bar */}
-                    <div className="mt-4 bg-gray-200 dark:bg-navy-700 rounded-full h-2 overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-navy-600 to-navy-700 rounded-full transform scale-x-0 group-hover:scale-x-100 transition-transform duration-1000 origin-left"></div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 8000m+ Peaks */}
-                <div className="group relative bg-gradient-to-br from-white via-blue-50 to-indigo-50 dark:from-navy-800 dark:via-blue-900/20 dark:to-indigo-900/20 rounded-3xl p-8 shadow-2xl hover:shadow-3xl transition-all duration-700 hover:scale-105 transform-gpu border-2 border-blue-200 dark:border-blue-700 overflow-hidden">
-                  
-                  {/* Premium Background Effects */}
-                  <div className="absolute -top-10 -right-10 w-32 h-32 bg-gradient-to-br from-blue-400/20 to-indigo-400/20 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-1000"></div>
-                  <div className="absolute -bottom-10 -left-10 w-24 h-24 bg-gradient-to-br from-indigo-400/15 to-blue-400/15 rounded-full blur-xl group-hover:scale-125 transition-transform duration-1000"></div>
-                  
-                  <div className="relative z-10 text-center">
-                    {/* Premium Icon */}
-                    <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-2xl group-hover:scale-110 group-hover:rotate-3 transition-all duration-500">
-                      <svg className="w-10 h-10 text-white" fill="currentColor" viewBox="0 0 20 20">
-                        <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-                      </svg>
-                    </div>
-                    
-                    {/* Animated Counter */}
-                    <div className="text-5xl md:text-6xl font-semibold text-transparent bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text mb-3 group-hover:scale-110 transition-transform duration-500">
-                      14
-                    </div>
-                    
-                    <div className="text-gray-700 dark:text-gray-300 font-bold text-lg mb-2">8000m+ Peaks</div>
-                    <div className="text-gray-600 dark:text-gray-400 text-sm">World's Highest Mountains</div>
-                    
-                    {/* Premium Progress Bar */}
-                    <div className="mt-4 bg-gray-200 dark:bg-navy-700 rounded-full h-2 overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transform scale-x-0 group-hover:scale-x-100 transition-transform duration-1000 origin-left" style={{ animationDelay: '0.2s' }}></div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Ethnic Groups */}
-                <div className="group relative bg-gradient-to-br from-white via-purple-50 to-pink-50 dark:from-navy-800 dark:via-purple-900/20 dark:to-pink-900/20 rounded-3xl p-8 shadow-2xl hover:shadow-3xl transition-all duration-700 hover:scale-105 transform-gpu border-2 border-purple-200 dark:border-purple-700 overflow-hidden">
-                  
-                  {/* Premium Background Effects */}
-                  <div className="absolute -top-10 -right-10 w-32 h-32 bg-gradient-to-br from-purple-400/20 to-pink-400/20 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-1000"></div>
-                  <div className="absolute -bottom-10 -left-10 w-24 h-24 bg-gradient-to-br from-pink-400/15 to-purple-400/15 rounded-full blur-xl group-hover:scale-125 transition-transform duration-1000"></div>
-                  
-                  <div className="relative z-10 text-center">
-                    {/* Premium Icon */}
-                    <div className="w-20 h-20 bg-gradient-to-br from-purple-500 to-pink-600 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-2xl group-hover:scale-110 group-hover:rotate-3 transition-all duration-500">
-                      <svg className="w-10 h-10 text-white" fill="currentColor" viewBox="0 0 20 20">
-                        <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z" />
-                      </svg>
-                    </div>
-                    
-                    {/* Animated Counter */}
-                    <div className="text-5xl md:text-6xl font-semibold text-transparent bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text mb-3 group-hover:scale-110 transition-transform duration-500">
-                      125+
-                    </div>
-                    
-                    <div className="text-gray-700 dark:text-gray-300 font-bold text-lg mb-2">Ethnic Groups</div>
-                    <div className="text-gray-600 dark:text-gray-400 text-sm">Cultural Diversity</div>
-                    
-                    {/* Premium Progress Bar */}
-                    <div className="mt-4 bg-gray-200 dark:bg-navy-700 rounded-full h-2 overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-purple-500 to-pink-500 rounded-full transform scale-x-0 group-hover:scale-x-100 transition-transform duration-1000 origin-left" style={{ animationDelay: '0.4s' }}></div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Climate Zones */}
-                <div className="group relative bg-gradient-to-br from-white via-amber-50 to-orange-50 dark:from-navy-800 dark:via-amber-900/20 dark:to-orange-900/20 rounded-3xl p-8 shadow-2xl hover:shadow-3xl transition-all duration-700 hover:scale-105 transform-gpu border-2 border-amber-200 dark:border-amber-700 overflow-hidden">
-                  
-                  {/* Premium Background Effects */}
-                  <div className="absolute -top-10 -right-10 w-32 h-32 bg-gradient-to-br from-amber-400/20 to-orange-400/20 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-1000"></div>
-                  <div className="absolute -bottom-10 -left-10 w-24 h-24 bg-gradient-to-br from-orange-400/15 to-amber-400/15 rounded-full blur-xl group-hover:scale-125 transition-transform duration-1000"></div>
-                  
-                  <div className="relative z-10 text-center">
-                    {/* Premium Icon */}
-                    <div className="w-20 h-20 bg-gradient-to-br from-amber-500 to-orange-600 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-2xl group-hover:scale-110 group-hover:rotate-3 transition-all duration-500">
-                      <svg className="w-10 h-10 text-white" fill="currentColor" viewBox="0 0 20 20">
-                        <path fillRule="evenodd" d="M10 2a4 4 0 00-4 4v1H5a1 1 0 00-.994.89l-1 9A1 1 0 004 18h12a1 1 0 00.994-1.11l-1-9A1 1 0 0015 7h-1V6a4 4 0 00-4-4zm2 5V6a2 2 0 10-4 0v1h4zm-6 3a1 1 0 112 0 1 1 0 01-2 0zm7-1a1 1 0 100 2 1 1 0 000-2z" clipRule="evenodd" />
-                      </svg>
-                    </div>
-                    
-                    {/* Animated Counter */}
-                    <div className="text-5xl md:text-6xl font-semibold text-transparent bg-gradient-to-r from-amber-600 to-orange-600 bg-clip-text mb-3 group-hover:scale-110 transition-transform duration-500">
-                      12
-                    </div>
-                    
-                    <div className="text-gray-700 dark:text-gray-300 font-bold text-lg mb-2">Climate Zones</div>
-                    <div className="text-gray-600 dark:text-gray-400 text-sm">Ecological Diversity</div>
-                    
-                    {/* Premium Progress Bar */}
-                    <div className="mt-4 bg-gray-200 dark:bg-navy-700 rounded-full h-2 overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-amber-500 to-orange-500 rounded-full transform scale-x-0 group-hover:scale-x-100 transition-transform duration-1000 origin-left" style={{ animationDelay: '0.6s' }}></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Ultra Premium What We Offer Section */}
-          <div className="relative mb-32 overflow-hidden">
-            {/* Premium Background Pattern */}
-            <div className="absolute inset-0 opacity-5 dark:opacity-10">
-              <div className="absolute inset-0" style={{
-                backgroundImage: `
-                  radial-gradient(circle at 20% 30%, rgba(6, 182, 212, 0.4) 0%, transparent 50%),
-                  radial-gradient(circle at 80% 70%, rgba(59, 130, 246, 0.4) 0%, transparent 50%),
-                  radial-gradient(circle at 40% 80%, rgba(16, 185, 129, 0.3) 0%, transparent 50%),
-                  radial-gradient(circle at 60% 20%, rgba(168, 85, 247, 0.3) 0%, transparent 50%)
-                `,
-                backgroundSize: '800px 800px, 600px 600px, 1000px 1000px, 700px 700px'
-              }}></div>
-            </div>
-
-            <div className="relative z-10">
-              {/* Ultra Premium Header */}
-              <div className="text-center mb-20">
-                <div className="inline-flex items-center gap-4 bg-gradient-to-r from-navy-700 via-navy-600 to-blue-100 dark:from-navy-700/50 dark:via-navy-600/50 dark:to-blue-900/50 rounded-full px-12 py-6 mb-10 backdrop-blur-sm border-2 border-navy-500 dark:border-navy-500 shadow-2xl">
-                  <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 bg-gradient-to-r from-navy-600 to-navy-700 rounded-full animate-pulse"></div>
-                    <div className="w-3 h-3 bg-gradient-to-r from-navy-600 to-blue-500 rounded-full animate-pulse" style={{ animationDelay: '0.5s' }}></div>
-                    <div className="w-2 h-2 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full animate-pulse" style={{ animationDelay: '1s' }}></div>
-                  </div>
-                  <span className="text-navy-500 dark:text-amber-300 font-semibold text-2xl">Our Platform</span>
-                  <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 bg-gradient-to-r from-purple-500 to-navy-600 rounded-full animate-pulse" style={{ animationDelay: '1.5s' }}></div>
-                    <div className="w-3 h-3 bg-gradient-to-r from-blue-500 to-navy-700 rounded-full animate-pulse" style={{ animationDelay: '2s' }}></div>
-                    <div className="w-4 h-4 bg-gradient-to-r from-navy-600 to-navy-600 rounded-full animate-pulse" style={{ animationDelay: '2.5s' }}></div>
-                  </div>
-                </div>
-                
-                <h2 className="text-5xl md:text-7xl lg:text-8xl font-semibold mb-10 leading-tight">
-                  <span className="text-navy-900 dark:text-white">
-                    What We
-                  </span>
-                  <br />
-                  <span className="text-gray-900 dark:text-white">Offer</span>
-                </h2>
-                
-                <p className="text-xl md:text-2xl text-gray-600 dark:text-gray-300 max-w-5xl mx-auto leading-relaxed mb-12">
-                  Our comprehensive platform provides detailed information, interactive maps, and authentic insights 
-                  to help you discover Nepal's incredible diversity through cutting-edge technology and expert knowledge.
-                </p>
-
-                {/* Premium Feature Indicators */}
-                <div className="flex flex-col sm:flex-row gap-6 justify-center items-center">
-                  <div className="flex items-center gap-3 bg-gradient-to-r from-navy-700 to-navy-700 dark:from-navy-700/20 dark:to-navy-700/20 rounded-2xl px-6 py-3 border border-navy-500 dark:border-navy-500">
-                    <div className="w-3 h-3 bg-gradient-to-r from-navy-600 to-navy-700 rounded-full animate-pulse"></div>
-                    <span className="text-navy-500 dark:text-amber-300 font-bold text-sm">6 Core Features</span>
-                  </div>
-                  <div className="hidden sm:block w-2 h-2 bg-gray-400 rounded-full"></div>
-                  <div className="flex items-center gap-3 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-900/20 dark:to-purple-900/20 rounded-2xl px-6 py-3 border border-blue-200 dark:border-blue-700">
-                    <div className="w-3 h-3 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full animate-pulse"></div>
-                    <span className="text-blue-700 dark:text-blue-300 font-bold text-sm">Premium Experience</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Ultra Premium Feature Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10 max-w-7xl mx-auto">
-                
-                {/* Interactive Province Maps */}
-                <div className="group relative bg-gradient-to-br from-white via-blue-50 to-indigo-50 dark:from-navy-800 dark:via-blue-900/20 dark:to-indigo-900/20 rounded-3xl p-10 shadow-2xl hover:shadow-3xl transition-all duration-700 hover:scale-105 transform-gpu border-2 border-blue-200 dark:border-blue-700 overflow-hidden">
-                  
-                  {/* Premium Background Effects */}
-                  <div className="absolute -top-20 -right-20 w-40 h-40 bg-gradient-to-br from-blue-400/20 to-indigo-400/20 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-1000"></div>
-                  <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-gradient-to-br from-indigo-400/15 to-blue-400/15 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-1000"></div>
-                  
-                  <div className="relative z-10 text-center">
-                    {/* Premium Icon Container */}
-                    <div className="w-24 h-24 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-2xl group-hover:scale-110 group-hover:rotate-6 transition-all duration-500">
-                      <svg className="w-12 h-12 text-white" fill="currentColor" viewBox="0 0 20 20">
-                        <path fillRule="evenodd" d="M12 1.586l-4 4v12.828l4-4V1.586zM3.707 3.293A1 1 0 002 4v10a1 1 0 00.293.707L6 18.414V5.586L3.707 3.293zM17.707 5.293L14 1.586v12.828l2.293 2.293A1 1 0 0018 16V6a1 1 0 00-.293-.707z" clipRule="evenodd" />
-                      </svg>
-                    </div>
-                    
-                    <h3 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white mb-4">Interactive Province Maps</h3>
-                    <p className="text-gray-700 dark:text-gray-300 text-base leading-relaxed mb-6">
-                      Explore Nepal's 7 provinces through our premium clickable maps with detailed information about each region, 
-                      including districts, demographics, and cultural highlights.
-                    </p>
-                    
-                    {/* Premium Feature Tags */}
-                    <div className="flex flex-wrap gap-2 justify-center mb-6">
-                      <span className="px-3 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-full text-xs font-semibold">7 Provinces</span>
-                      <span className="px-3 py-1 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded-full text-xs font-semibold">77 Districts</span>
-                      <span className="px-3 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-full text-xs font-semibold">Interactive</span>
-                    </div>
-                    
-                    <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-2xl p-4 border border-blue-200 dark:border-blue-700">
-                      <span className="text-blue-600 dark:text-blue-400 font-bold text-sm">
-                        Click any province above to explore
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Detailed Destination Guides */}
-                <div className="group relative bg-gradient-to-br from-white via-green-50 to-success dark:from-navy-800 dark:via-green-900/20 dark:to-success/20 rounded-3xl p-10 shadow-2xl hover:shadow-3xl transition-all duration-700 hover:scale-105 transform-gpu border-2 border-green-200 dark:border-green-700 overflow-hidden">
-                  
-                  {/* Premium Background Effects */}
-                  <div className="absolute -top-20 -right-20 w-40 h-40 bg-gradient-to-br from-green-400/20 to-success/20 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-1000"></div>
-                  <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-gradient-to-br from-success/15 to-green-400/15 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-1000"></div>
-                  
-                  <div className="relative z-10 text-center">
-                    {/* Premium Icon Container */}
-                    <div className="w-24 h-24 bg-gradient-to-br from-green-500 to-success rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-2xl group-hover:scale-110 group-hover:rotate-6 transition-all duration-500">
-                      <svg className="w-12 h-12 text-white" fill="currentColor" viewBox="0 0 20 20">
-                        <path d="M9 4.804A7.968 7.968 0 005.5 4c-1.255 0-2.443.29-3.5.804v10A7.969 7.969 0 015.5 14c1.669 0 3.218.51 4.5 1.385A7.962 7.962 0 0114.5 14c1.255 0 2.443.29 3.5.804v-10A7.968 7.968 0 0014.5 4c-1.255 0-2.443.29-3.5.804V12a1 1 0 11-2 0V4.804z" />
-                      </svg>
-                    </div>
-                    
-                    <h3 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white mb-4">Detailed Destination Guides</h3>
-                    <p className="text-gray-700 dark:text-gray-300 text-base leading-relaxed mb-6">
-                      In-depth information about major destinations including elevation, wildlife, vegetation, 
-                      cultural significance, best visiting times, and practical details.
-                    </p>
-                    
-                    {/* Premium Feature Tags */}
-                    <div className="flex flex-wrap gap-2 justify-center mb-6">
-                      <span className="px-3 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded-full text-xs font-semibold">Comprehensive</span>
-                      <span className="px-3 py-1 bg-success-bg dark:bg-success-bg/30 text-success dark:text-success rounded-full text-xs font-semibold">Educational</span>
-                      <span className="px-3 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded-full text-xs font-semibold">Detailed</span>
-                    </div>
-                    
-                    <div className="bg-gradient-to-r from-green-50 to-success dark:from-green-900/20 dark:to-success/20 rounded-2xl p-4 border border-green-200 dark:border-green-700">
-                      <span className="text-green-600 dark:text-green-400 font-bold text-sm">
-                        Educational and comprehensive content
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Cultural Heritage Information */}
-                <div className="group relative bg-gradient-to-br from-white via-purple-50 to-pink-50 dark:from-navy-800 dark:via-purple-900/20 dark:to-pink-900/20 rounded-3xl p-10 shadow-2xl hover:shadow-3xl transition-all duration-700 hover:scale-105 transform-gpu border-2 border-purple-200 dark:border-purple-700 overflow-hidden">
-                  
-                  {/* Premium Background Effects */}
-                  <div className="absolute -top-20 -right-20 w-40 h-40 bg-gradient-to-br from-purple-400/20 to-pink-400/20 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-1000"></div>
-                  <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-gradient-to-br from-pink-400/15 to-purple-400/15 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-1000"></div>
-                  
-                  <div className="relative z-10 text-center">
-                    {/* Premium Icon Container */}
-                    <div className="w-24 h-24 bg-gradient-to-br from-purple-500 to-pink-600 rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-2xl group-hover:scale-110 group-hover:rotate-6 transition-all duration-500">
-                      <svg className="w-12 h-12 text-white" fill="currentColor" viewBox="0 0 20 20">
-                        <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-6-3a2 2 0 11-4 0 2 2 0 014 0zm-2 4a5 5 0 00-4.546 2.916A5.986 5.986 0 0010 16a5.986 5.986 0 004.546-2.084A5 5 0 0010 11z" clipRule="evenodd" />
-                      </svg>
-                    </div>
-                    
-                    <h3 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white mb-4">Cultural Heritage Information</h3>
-                    <p className="text-gray-700 dark:text-gray-300 text-base leading-relaxed mb-6">
-                      Learn about Nepal's diverse ethnic groups, languages, traditions, and cultural significance 
-                      of various destinations with authentic local insights.
-                    </p>
-                    
-                    {/* Premium Feature Tags */}
-                    <div className="flex flex-wrap gap-2 justify-center mb-6">
-                      <span className="px-3 py-1 bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded-full text-xs font-semibold">125+ Groups</span>
-                      <span className="px-3 py-1 bg-pink-100 dark:bg-pink-900/30 text-pink-700 dark:text-pink-300 rounded-full text-xs font-semibold">Authentic</span>
-                      <span className="px-3 py-1 bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded-full text-xs font-semibold">Local Insights</span>
-                    </div>
-                    
-                    <div className="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-2xl p-4 border border-purple-200 dark:border-purple-700">
-                      <span className="text-purple-600 dark:text-purple-400 font-bold text-sm">
-                        Authentic cultural knowledge
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Geographic Exploration */}
-                <div className="group relative bg-gradient-to-br from-white via-navy-700 to-navy-700 dark:from-navy-800 dark:via-navy-700/20 dark:to-navy-700/20 rounded-3xl p-10 shadow-2xl hover:shadow-3xl transition-all duration-700 hover:scale-105 transform-gpu border-2 border-navy-500 dark:border-navy-500 overflow-hidden">
-                  
-                  {/* Premium Background Effects */}
-                  <div className="absolute -top-20 -right-20 w-40 h-40 bg-gradient-to-br from-amber-400/20 to-navy-700/20 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-1000"></div>
-                  <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-gradient-to-br from-navy-600/15 to-amber-400/15 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-1000"></div>
-                  
-                  <div className="relative z-10 text-center">
-                    {/* Premium Icon Container */}
-                    <div className="w-24 h-24 bg-gradient-to-br from-navy-600 to-navy-700 rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-2xl group-hover:scale-110 group-hover:rotate-6 transition-all duration-500">
-                      <svg className="w-12 h-12 text-white" fill="currentColor" viewBox="0 0 20 20">
-                        <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-                      </svg>
-                    </div>
-                    
-                    <h3 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white mb-4">Geographic Exploration</h3>
-                    <p className="text-gray-700 dark:text-gray-300 text-base leading-relaxed mb-6">
-                      Discover Nepal's three distinct regions - Himalayan, Hilly, and Terai - with detailed 
-                      information about elevation ranges, climate, and unique characteristics.
-                    </p>
-                    
-                    {/* Premium Feature Tags */}
-                    <div className="flex flex-wrap gap-2 justify-center mb-6">
-                      <span className="px-3 py-1 bg-navy-100 dark:bg-navy-100/30 text-navy-500 dark:text-amber-300 rounded-full text-xs font-semibold">3 Regions</span>
-                      <span className="px-3 py-1 bg-navy-100 dark:bg-navy-100/30 text-navy-400 dark:text-navy-400 rounded-full text-xs font-semibold">12 Climates</span>
-                      <span className="px-3 py-1 bg-navy-100 dark:bg-navy-100/30 text-navy-500 dark:text-amber-300 rounded-full text-xs font-semibold">Detailed</span>
-                    </div>
-                    
-                    <div className="bg-gradient-to-r from-navy-700 to-navy-700 dark:from-navy-700/20 dark:to-navy-700/20 rounded-2xl p-4 border border-navy-500 dark:border-navy-500">
-                      <span className="text-navy-600 dark:text-amber-400 font-bold text-sm">
-                        From 60m to 8,848m elevation
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Wildlife & Biodiversity */}
-                <div className="group relative bg-gradient-to-br from-white via-success to-green-50 dark:from-navy-800 dark:via-success/20 dark:to-green-900/20 rounded-3xl p-10 shadow-2xl hover:shadow-3xl transition-all duration-700 hover:scale-105 transform-gpu border-2 border-success dark:border-success overflow-hidden">
-                  
-                  {/* Premium Background Effects */}
-                  <div className="absolute -top-20 -right-20 w-40 h-40 bg-gradient-to-br from-success/20 to-green-400/20 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-1000"></div>
-                  <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-gradient-to-br from-green-400/15 to-success/15 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-1000"></div>
-                  
-                  <div className="relative z-10 text-center">
-                    {/* Premium Icon Container */}
-                    <div className="w-24 h-24 bg-gradient-to-br from-success to-green-600 rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-2xl group-hover:scale-110 group-hover:rotate-6 transition-all duration-500">
-                      <svg className="w-12 h-12 text-white" fill="currentColor" viewBox="0 0 20 20">
-                        <path fillRule="evenodd" d="M4 2a2 2 0 00-2 2v11a3 3 0 106 0V4a2 2 0 00-2-2H4zM1 15a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 01-1 1H2a1 1 0 01-1-1v-2zm13-1a1 1 0 00-1 1v2a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 00-1-1h-2z" clipRule="evenodd" />
-                      </svg>
-                    </div>
-                    
-                    <h3 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white mb-4">Wildlife & Biodiversity</h3>
-                    <p className="text-gray-700 dark:text-gray-300 text-base leading-relaxed mb-6">
-                      Comprehensive information about Nepal's incredible biodiversity, from snow leopards 
-                      in the Himalayas to tigers in the Terai, with vegetation details.
-                    </p>
-                    
-                    {/* Premium Feature Tags */}
-                    <div className="flex flex-wrap gap-2 justify-center mb-6">
-                      <span className="px-3 py-1 bg-success-bg dark:bg-success-bg/30 text-success dark:text-success rounded-full text-xs font-semibold">500+ Species</span>
-                      <span className="px-3 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded-full text-xs font-semibold">12 Parks</span>
-                      <span className="px-3 py-1 bg-success-bg dark:bg-success-bg/30 text-success dark:text-success rounded-full text-xs font-semibold">Flora & Fauna</span>
-                    </div>
-                    
-                    <div className="bg-gradient-to-r from-success to-green-50 dark:from-success/20 dark:to-green-900/20 rounded-2xl p-4 border border-success dark:border-success">
-                      <span className="text-success dark:text-success font-bold text-sm">
-                        Flora and fauna insights
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Educational Platform */}
-                <div className="group relative bg-gradient-to-br from-white via-orange-50 to-amber-50 dark:from-navy-800 dark:via-orange-900/20 dark:to-amber-900/20 rounded-3xl p-10 shadow-2xl hover:shadow-3xl transition-all duration-700 hover:scale-105 transform-gpu border-2 border-orange-200 dark:border-orange-700 overflow-hidden">
-                  
-                  {/* Premium Background Effects */}
-                  <div className="absolute -top-20 -right-20 w-40 h-40 bg-gradient-to-br from-orange-400/20 to-amber-400/20 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-1000"></div>
-                  <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-gradient-to-br from-amber-400/15 to-orange-400/15 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-1000"></div>
-                  
-                  <div className="relative z-10 text-center">
-                    {/* Premium Icon Container */}
-                    <div className="w-24 h-24 bg-gradient-to-br from-orange-500 to-amber-600 rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-2xl group-hover:scale-110 group-hover:rotate-6 transition-all duration-500">
-                      <svg className="w-12 h-12 text-white" fill="currentColor" viewBox="0 0 20 20">
-                        <path d="M10.394 2.08a1 1 0 00-.788 0l-7 3a1 1 0 000 1.84L5.25 8.051a.999.999 0 01.356-.257l4-1.714a1 1 0 11.788 1.838L7.667 9.088l1.94.831a1 1 0 00.787 0l7-3a1 1 0 000-1.838l-7-3zM3.31 9.397L5 10.12v4.102a8.969 8.969 0 00-1.05-.174 1 1 0 01-.89-.89 11.115 11.115 0 01.25-3.762zM9.3 16.573A9.026 9.026 0 007 14.935v-3.957l1.818.78a3 3 0 002.364 0l5.508-2.361a11.026 11.026 0 01.25 3.762 1 1 0 01-.89.89 8.968 8.968 0 00-5.35 2.524 1 1 0 01-1.4 0zM6 18a1 1 0 001-1v-2.065a8.935 8.935 0 00-2-.712V17a1 1 0 001 1z" />
-                      </svg>
-                    </div>
-                    
-                    <h3 className="text-2xl md:text-3xl font-semibold text-gray-900 dark:text-white mb-4">Educational Platform</h3>
-                    <p className="text-gray-700 dark:text-gray-300 text-base leading-relaxed mb-6">
-                      Our platform serves as an educational resource with university-level content about 
-                      Nepal's geography, history, culture, and natural heritage.
-                    </p>
-                    
-                    {/* Premium Feature Tags */}
-                    <div className="flex flex-wrap gap-2 justify-center mb-6">
-                      <span className="px-3 py-1 bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 rounded-full text-xs font-semibold">University Level</span>
-                      <span className="px-3 py-1 bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 rounded-full text-xs font-semibold">Research Quality</span>
-                      <span className="px-3 py-1 bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 rounded-full text-xs font-semibold">Educational</span>
-                    </div>
-                    
-                    <div className="bg-gradient-to-r from-orange-50 to-amber-50 dark:from-orange-900/20 dark:to-amber-900/20 rounded-2xl p-4 border border-orange-200 dark:border-orange-700">
-                      <span className="text-orange-600 dark:text-orange-400 font-bold text-sm">
-                        Research-quality information
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Ultra Premium Nepal Information Hub Section */}
-          <div className="relative mb-20 overflow-hidden">
-            {/* Premium Background Pattern */}
-            <div className="absolute inset-0 opacity-10 dark:opacity-20">
-              <div className="absolute inset-0" style={{
-                backgroundImage: `
-                  radial-gradient(circle at 20% 20%, rgba(6, 182, 212, 0.6) 0%, transparent 50%),
-                  radial-gradient(circle at 80% 80%, rgba(59, 130, 246, 0.6) 0%, transparent 50%),
-                  radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.4) 0%, transparent 50%)
-                `,
-                backgroundSize: '1000px 1000px, 800px 800px, 1200px 1200px'
-              }}></div>
-            </div>
-
-            <div className="relative z-10 bg-gradient-to-br from-navy-700 via-navy-600 to-blue-700 text-white rounded-3xl p-16 shadow-2xl border border-amber-400/30 overflow-hidden">
-              
-              {/* Premium Floating Elements */}
-              <div className="absolute -top-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-3xl animate-pulse"></div>
-              <div className="absolute -bottom-20 -right-20 w-60 h-60 bg-navy-100/20 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }}></div>
-              <div className="absolute top-10 right-10 w-32 h-32 bg-blue-400/15 rounded-full blur-2xl animate-pulse" style={{ animationDelay: '4s' }}></div>
-              
-              {/* Premium Content Container */}
-              <div className="relative z-10 text-center">
-                
-                {/* Ultra Premium Header */}
-                <div className="mb-12">
-                  <div className="inline-flex items-center gap-4 bg-white/20 backdrop-blur-md rounded-full px-10 py-4 mb-8 border border-white/30 shadow-2xl">
-                    <div className="flex items-center gap-2">
-                      <div className="w-4 h-4 bg-white/80 rounded-full animate-pulse"></div>
-                      <div className="w-3 h-3 bg-white/60 rounded-full animate-pulse" style={{ animationDelay: '0.5s' }}></div>
-                      <div className="w-2 h-2 bg-white/40 rounded-full animate-pulse" style={{ animationDelay: '1s' }}></div>
-                    </div>
-                    <span className="text-white font-semibold text-xl">Complete Information Hub</span>
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 bg-white/40 rounded-full animate-pulse" style={{ animationDelay: '1.5s' }}></div>
-                      <div className="w-3 h-3 bg-white/60 rounded-full animate-pulse" style={{ animationDelay: '2s' }}></div>
-                      <div className="w-4 h-4 bg-white/80 rounded-full animate-pulse" style={{ animationDelay: '2.5s' }}></div>
-                    </div>
-                  </div>
-                  
-                  <h2 className="text-4xl md:text-6xl lg:text-7xl font-semibold mb-8 leading-tight">
-                    <span className="text-white drop-shadow-2xl">Your Complete</span>
-                    <br />
-                    <span className="text-white">
-                      Nepal Information Hub
-                    </span>
-                  </h2>
-                  
-                  <p className="text-xl md:text-2xl text-white/90 max-w-5xl mx-auto leading-relaxed mb-12 drop-shadow-lg">
-                    Our comprehensive platform combines interactive maps, comprehensive destination guides, cultural insights, 
-                    and educational resources to provide you with the most detailed information about Nepal available online.
-                  </p>
-
-                  {/* Premium Statistics Bar */}
-                  <div className="flex flex-col sm:flex-row gap-6 justify-center items-center mb-12">
-                    <div className="flex items-center gap-3 bg-white/20 backdrop-blur-md rounded-2xl px-6 py-3 border border-white/30">
-                      <div className="w-3 h-3 bg-white/80 rounded-full animate-pulse"></div>
-                      <span className="text-white font-bold text-sm">6 Core Features</span>
-                    </div>
-                    <div className="hidden sm:block w-2 h-2 bg-white/40 rounded-full"></div>
-                    <div className="flex items-center gap-3 bg-white/20 backdrop-blur-md rounded-2xl px-6 py-3 border border-white/30">
-                      <div className="w-3 h-3 bg-white/80 rounded-full animate-pulse"></div>
-                      <span className="text-white font-bold text-sm">University-Level Content</span>
-                    </div>
-                    <div className="hidden sm:block w-2 h-2 bg-white/40 rounded-full"></div>
-                    <div className="flex items-center gap-3 bg-white/20 backdrop-blur-md rounded-2xl px-6 py-3 border border-white/30">
-                      <div className="w-3 h-3 bg-white/80 rounded-full animate-pulse"></div>
-                      <span className="text-white font-bold text-sm">Premium Experience</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Ultra Premium Feature Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-                  
-                  {/* Interactive Maps */}
-                  <div className="group relative bg-white/15 backdrop-blur-md rounded-3xl p-8 border border-white/30 shadow-2xl hover:bg-white/20 hover:scale-105 transition-all duration-500 overflow-hidden">
-                    
-                    {/* Premium Background Effects */}
-                    <div className="absolute -top-10 -right-10 w-32 h-32 bg-white/10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-1000"></div>
-                    <div className="absolute -bottom-5 -left-5 w-20 h-20 bg-navy-100/20 rounded-full blur-xl group-hover:scale-125 transition-transform duration-1000"></div>
-                    
-                    <div className="relative z-10 text-center">
-                      {/* Premium Icon Container */}
-                      <div className="w-20 h-20 bg-white/20 backdrop-blur-sm rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-2xl group-hover:scale-110 group-hover:rotate-6 transition-all duration-500 border border-white/40">
-                        <svg className="w-10 h-10 text-white" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M12 1.586l-4 4v12.828l4-4V1.586zM3.707 3.293A1 1 0 002 4v10a1 1 0 00.293.707L6 18.414V5.586L3.707 3.293zM17.707 5.293L14 1.586v12.828l2.293 2.293A1 1 0 0018 16V6a1 1 0 00-.293-.707z" clipRule="evenodd" />
-                        </svg>
-                      </div>
-                      
-                      <h3 className="text-2xl font-semibold text-white mb-4 drop-shadow-lg">Interactive Maps</h3>
-                      <p className="text-white/90 text-base leading-relaxed mb-4 drop-shadow">
-                        Click and explore all 7 provinces with detailed information, demographics, and cultural highlights
-                      </p>
-                      
-                      {/* Premium Feature Tags */}
-                      <div className="flex flex-wrap gap-2 justify-center">
-                        <span className="px-3 py-1 bg-white/20 backdrop-blur-sm text-white rounded-full text-xs font-semibold border border-white/30">7 Provinces</span>
-                        <span className="px-3 py-1 bg-white/20 backdrop-blur-sm text-white rounded-full text-xs font-semibold border border-white/30">Interactive</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Educational Content */}
-                  <div className="group relative bg-white/15 backdrop-blur-md rounded-3xl p-8 border border-white/30 shadow-2xl hover:bg-white/20 hover:scale-105 transition-all duration-500 overflow-hidden">
-                    
-                    {/* Premium Background Effects */}
-                    <div className="absolute -top-10 -right-10 w-32 h-32 bg-white/10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-1000"></div>
-                    <div className="absolute -bottom-5 -left-5 w-20 h-20 bg-blue-400/20 rounded-full blur-xl group-hover:scale-125 transition-transform duration-1000"></div>
-                    
-                    <div className="relative z-10 text-center">
-                      {/* Premium Icon Container */}
-                      <div className="w-20 h-20 bg-white/20 backdrop-blur-sm rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-2xl group-hover:scale-110 group-hover:rotate-6 transition-all duration-500 border border-white/40">
-                        <svg className="w-10 h-10 text-white" fill="currentColor" viewBox="0 0 20 20">
-                          <path d="M9 4.804A7.968 7.968 0 005.5 4c-1.255 0-2.443.29-3.5.804v10A7.969 7.969 0 015.5 14c1.669 0 3.218.51 4.5 1.385A7.962 7.962 0 0114.5 14c1.255 0 2.443.29 3.5.804v-10A7.968 7.968 0 0014.5 4c-1.255 0-2.443.29-3.5.804V12a1 1 0 11-2 0V4.804z" />
-                        </svg>
-                      </div>
-                      
-                      <h3 className="text-2xl font-semibold text-white mb-4 drop-shadow-lg">Educational Content</h3>
-                      <p className="text-white/90 text-base leading-relaxed mb-4 drop-shadow">
-                        University-level information about geography, culture, and history with research-quality depth
-                      </p>
-                      
-                      {/* Premium Feature Tags */}
-                      <div className="flex flex-wrap gap-2 justify-center">
-                        <span className="px-3 py-1 bg-white/20 backdrop-blur-sm text-white rounded-full text-xs font-semibold border border-white/30">University Level</span>
-                        <span className="px-3 py-1 bg-white/20 backdrop-blur-sm text-white rounded-full text-xs font-semibold border border-white/30">Research Quality</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Authentic Insights */}
-                  <div className="group relative bg-white/15 backdrop-blur-md rounded-3xl p-8 border border-white/30 shadow-2xl hover:bg-white/20 hover:scale-105 transition-all duration-500 overflow-hidden">
-                    
-                    {/* Premium Background Effects */}
-                    <div className="absolute -top-10 -right-10 w-32 h-32 bg-white/10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-1000"></div>
-                    <div className="absolute -bottom-5 -left-5 w-20 h-20 bg-navy-500/20 rounded-full blur-xl group-hover:scale-125 transition-transform duration-1000"></div>
-                    
-                    <div className="relative z-10 text-center">
-                      {/* Premium Icon Container */}
-                      <div className="w-20 h-20 bg-white/20 backdrop-blur-sm rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-2xl group-hover:scale-110 group-hover:rotate-6 transition-all duration-500 border border-white/40">
-                        <svg className="w-10 h-10 text-white" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clipRule="evenodd" />
-                        </svg>
-                      </div>
-                      
-                      <h3 className="text-2xl font-semibold text-white mb-4 drop-shadow-lg">Authentic Insights</h3>
-                      <p className="text-white/90 text-base leading-relaxed mb-4 drop-shadow">
-                        Local knowledge and cultural significance of every destination with authentic perspectives
-                      </p>
-                      
-                      {/* Premium Feature Tags */}
-                      <div className="flex flex-wrap gap-2 justify-center">
-                        <span className="px-3 py-1 bg-white/20 backdrop-blur-sm text-white rounded-full text-xs font-semibold border border-white/30">Local Knowledge</span>
-                        <span className="px-3 py-1 bg-white/20 backdrop-blur-sm text-white rounded-full text-xs font-semibold border border-white/30">Authentic</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Premium Call-to-Action */}
-                <div className="mt-16 text-center">
-                  <div className="inline-flex items-center gap-4 bg-white/20 backdrop-blur-md rounded-full px-8 py-4 border border-white/30 shadow-2xl">
-                    <div className="w-3 h-3 bg-white/80 rounded-full animate-pulse"></div>
-                    <span className="text-white font-bold text-lg">Start Exploring Nepal Today</span>
-                    <div className="w-3 h-3 bg-white/80 rounded-full animate-pulse" style={{ animationDelay: '1s' }}></div>
-                  </div>
-                </div>
-              </div>
-            </div>
+        {/* Sticky controls: travel month + jump links to each province */}
+        <div className="sticky top-16 z-20 -mx-5 mt-12 border-b border-surface-200 bg-surface-50/85 px-5 py-3 backdrop-blur-xl dark:border-navy-800 dark:bg-navy-900/85 sm:-mx-6 sm:px-6">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <label className="flex shrink-0 items-center gap-2 text-[14px] font-medium text-navy-900 dark:text-white">
+              Travelling in
+              <select
+                value={month}
+                onChange={(e) => setMonth(Number(e.target.value))}
+                className="min-h-10 rounded-full border border-surface-300 bg-white px-3 text-[14px] dark:border-navy-700 dark:bg-navy-800"
+              >
+                {MONTH_NAMES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+              </select>
+            </label>
+            <nav aria-label="Jump to a province" className="-my-1 flex min-w-0 flex-1 gap-1 overflow-x-auto py-1">
+              {Object.keys(PROVINCE_COPY).map((p) => (
+                <a
+                  key={p}
+                  href={`#${p.toLowerCase()}`}
+                  className="shrink-0 rounded-full px-3 py-2 text-[14px] text-surface-700 hover:bg-surface-200 dark:text-slate-300 dark:hover:bg-navy-800"
+                >
+                  {p}
+                </a>
+              ))}
+            </nav>
           </div>
         </div>
-      </div>
+
+        <h2 className="sr-only">The seven provinces</h2>
+        {status === 'loading' && (
+          <div aria-busy="true" className="mt-12 space-y-12">
+            {[0, 1].map((i) => <div key={i} className="h-72 animate-pulse rounded-[22px] bg-surface-200 dark:bg-navy-800" />)}
+          </div>
+        )}
+        {status === 'error' && (
+          <p className="mt-12 text-[15px] text-surface-600 dark:text-slate-400">
+            Province data could not be loaded. Check your connection and reload, or{' '}
+            <Link to="/explore" className="font-medium text-navy-600 hover:underline dark:text-navy-300">browse all places</Link>.
+          </p>
+        )}
+        {status === 'ready' && provinces.map((p) => <ProvinceSection key={p.province} data={p} month={month} />)}
+      </main>
 
       <Footer />
     </div>
