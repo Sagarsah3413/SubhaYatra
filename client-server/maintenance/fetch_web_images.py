@@ -223,6 +223,18 @@ def strip_html(s):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", s or "")).strip()
 
 
+_MAP_RE = re.compile(r"(?<![a-z])map|map(?![a-z])|locator", re.I)
+
+
+def is_map(file_title, categories):
+    """True for maps: the file name or a Commons category says so (e.g. 'Maps of Namkha')."""
+    if _MAP_RE.search(file_title):
+        return True
+    return any(c.strip().lower().startswith(("maps of", "locator maps", "location maps"))
+               or c.strip().lower().endswith(" maps")
+               for c in (categories or "").split("|"))
+
+
 def phase_info(file_titles):
     info = {}
     titles = sorted(set(file_titles))
@@ -247,6 +259,8 @@ def phase_info(file_titles):
             if not lic or "fair use" in lic.lower() or "non-free" in lic.lower():
                 continue
             title = page["title"]
+            if is_map(title, strip_html(meta.get("Categories", {}).get("value"))):
+                continue  # an administrative or locator map, not a photo of the place
             info[norm.get(title, title)] = info[title] = {
                 "remote_url": ii.get("thumburl") or ii["url"],
                 "file": title,

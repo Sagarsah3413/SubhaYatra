@@ -224,6 +224,30 @@ def highlights(month, count=5):
     return {"month": month, "total": len(in_season), "picks": picks, "access_counts": access_counts}
 
 
+def province_overview(top=4):
+    """
+    Province guide: for each province, how many places it has, how many are in
+    season in each month, how they are reached, and its `top` best showcase
+    places (same scoring as the home highlights, all year).
+    """
+    if not (1 <= top <= 12):
+        raise ValueError("top must be between 1 and 12")
+
+    data = _load()
+    out = []
+    for prov in _PROVINCE_ORDER:
+        rows = [(idx, r) for idx, r in enumerate(data) if r.get("province_name") == prov]
+        ranked = sorted(rows, key=lambda ir: (-_highlight_score(ir[1]), ir[0]))
+        out.append({
+            "province": prov,
+            "total": len(rows),
+            "month_counts": [sum(1 for _, r in rows if _matches(r, m, None, None, None)) for m in range(1, 13)],
+            "access_counts": {a: sum(1 for _, r in rows if _matches(r, None, None, None, a)) for a in _ACCESS_ORDER},
+            "places": [_public_record(r) for _, r in ranked[:top]],
+        })
+    return {"provinces": out}
+
+
 def filter_options():
     """Return the valid filter values + per-value availability counts (coverage)."""
     data = _load()

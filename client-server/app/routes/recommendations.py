@@ -1,6 +1,8 @@
 from flask import Blueprint, request, jsonify
 from ..database import db
 from ..models import Recommendation, Place
+from ..auth import clerk_user_required
+from sqlalchemy import func
 from .. import web_images
 import json
 from datetime import datetime
@@ -383,122 +385,82 @@ def create_recommendation():
 
 
 @recommendations_bp.route('/recommendations/<int:recommendation_id>', methods=['GET'])
+@clerk_user_required
 def get_recommendation(recommendation_id):
-    """Get a specific recommendation by ID"""
-    
+    """One of the caller's own recommendations, with its places. 404 for anyone else's."""
+    recommendation = Recommendation.query.filter_by(
+        id=recommendation_id, clerk_id=request.current_user['user_id']
+    ).first()
+    if not recommendation:
+        return jsonify({'error': 'Recommendation not found'}), 404
+
     try:
-        recommendation = db.query(Recommendation).filter(
-            Recommendation.id == recommendation_id
-        ).first()
-        
-        if not recommendation:
-            return jsonify({'error': 'Recommendation not found'}), 404
-        
-        # Get recommended places
-        place_ids = json.loads(recommendation.recommended_places)
-        places = db.query(Place).filter(Place.id.in_(place_ids)).all()
-        
-        # Format response
-        recommended_places = []
-        for place in places:
-            recommended_places.append({
-                'id': place.id,
-                'name': place.name,
-                'type': recommendation.trip_type,
-                'description': place.description,
-                'image': (web_images.get(place.id) or {}).get('card_url') or place.image_url,
-                'web_image': web_images.get(place.id),
-                'rating': place.rating or 4.5,
-                'location': place.location,
-                'tags': place.tags,
-                'activities': place.activities
-            })
-        
-        return jsonify({
-            'success': True,
-            'recommendation': {
-                'id': recommendation.id,
-                'name': recommendation.name,
-                'age': recommendation.age,
-                'travellers': recommendation.travellers,
-                'trip_duration': recommendation.trip_duration,
-                'trip_type': recommendation.trip_type,
-                'created_at': recommendation.created_at.isoformat(),
-                'recommended_places': recommended_places
-            }
-        }), 200
-        
-    except Exception as e:
-        print(f"Error getting recommendation: {str(e)}")
-        return jsonify({'error': str(e)}), 500
-    finally:
-        db.close()
+        place_ids = json.loads(recommendation.recommended_places or '[]')
+    except ValueError:
+        place_ids = []
+    places = Place.query.filter(Place.id.in_(place_ids)).all() if place_ids else []
+
+    recommended_places = [{
+        'id': place.id,
+        'name': place.name,
+        'type': recommendation.trip_type,
+        'description': place.description,
+        'image': (web_images.get(place.id) or {}).get('card_url') or place.image_url,
+        'web_image': web_images.get(place.id),
+        'rating': place.rating,
+        'location': place.location,
+        'tags': place.tags,
+        'activities': place.activities,
+    } for place in places]
+
+    return jsonify({
+        'success': True,
+        'recommendation': {
+            'id': recommendation.id,
+            'name': recommendation.user_name,
+            'travellers': recommendation.travellers,
+            'trip_duration': recommendation.trip_duration,
+            'trip_type': recommendation.trip_type,
+            'travel_month': recommendation.travel_month,
+            'created_at': recommendation.created_at.isoformat() if recommendation.created_at else None,
+            'recommended_places': recommended_places,
+        }
+    }), 200
 
 
-@recommendations_bp.route('/recommendations/user/<user_id>', methods=['GET'])
-def get_user_recommendations(user_id):
-    """Get all recommendations for a specific user"""
-    
-    try:
-        recommendations = db.query(Recommendation).filter(
-            Recommendation.user_id == user_id
-        ).order_by(Recommendation.created_at.desc()).all()
-        
-        result = []
-        for rec in recommendations:
-            result.append({
-                'id': rec.id,
-                'name': rec.name,
-                'trip_type': rec.trip_type,
-                'trip_duration': rec.trip_duration,
-                'travellers': rec.travellers,
-                'created_at': rec.created_at.isoformat()
-            })
-        
-        return jsonify({
-            'success': True,
-            'recommendations': result,
-            'total': len(result)
-        }), 200
-        
-    except Exception as e:
-        print(f"Error getting user recommendations: {str(e)}")
-        return jsonify({'error': str(e)}), 500
-    finally:
-        db.close()
+@recommendations_bp.route('/recommendations/user/<clerk_id>', methods=['GET'])
+@clerk_user_required
+def get_user_recommendations(clerk_id):
+    """The caller's own past recommendation requests, newest first."""
+    if request.current_user['user_id'] != clerk_id:
+        return jsonify({'error': 'Forbidden'}), 403
+
+    recommendations = Recommendation.query.filter_by(clerk_id=clerk_id) \
+        .order_by(Recommendation.created_at.desc()).all()
+    result = [{
+        'id': rec.id,
+        'trip_type': rec.trip_type,
+        'trip_duration': rec.trip_duration,
+        'travel_month': rec.travel_month,
+        'travellers': rec.travellers,
+        'created_at': rec.created_at.isoformat() if rec.created_at else None,
+    } for rec in recommendations]
+    return jsonify({'success': True, 'recommendations': result, 'total': len(result)}), 200
 
 
 @recommendations_bp.route('/recommendations/stats', methods=['GET'])
 def get_recommendation_stats():
-    """Get statistics about recommendations"""
-    
-    try:
-        total_recommendations = db.query(Recommendation).count()
-        
-        # Get popular trip types
-        from sqlalchemy import func
-        trip_types = db.query(
-            Recommendation.trip_type,
-            func.count(Recommendation.id).label('count')
-        ).group_by(Recommendation.trip_type).all()
-        
-        # Get popular durations
-        durations = db.query(
-            Recommendation.trip_duration,
-            func.count(Recommendation.id).label('count')
-        ).group_by(Recommendation.trip_duration).all()
-        
-        return jsonify({
-            'success': True,
-            'stats': {
-                'total_recommendations': total_recommendations,
-                'popular_trip_types': [{'type': t[0], 'count': t[1]} for t in trip_types],
-                'popular_durations': [{'duration': d[0], 'count': d[1]} for d in durations]
-            }
-        }), 200
-        
-    except Exception as e:
-        print(f"Error getting stats: {str(e)}")
-        return jsonify({'error': str(e)}), 500
-    finally:
-        db.close()
+    """Aggregate counts only: total requests, by trip type and by duration."""
+    total = db.session.query(func.count(Recommendation.id)).scalar()
+    trip_types = db.session.query(Recommendation.trip_type, func.count(Recommendation.id)) \
+        .group_by(Recommendation.trip_type).all()
+    durations = db.session.query(Recommendation.trip_duration, func.count(Recommendation.id)) \
+        .group_by(Recommendation.trip_duration).all()
+    return jsonify({
+        'success': True,
+        'stats': {
+            'total_recommendations': total,
+            'popular_trip_types': [{'type': t, 'count': n} for t, n in trip_types],
+            'popular_durations': [{'duration': d, 'count': n} for d, n in durations],
+        }
+    }), 200

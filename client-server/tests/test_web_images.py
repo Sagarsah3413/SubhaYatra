@@ -70,5 +70,18 @@ class WebImageRouteTestCase(unittest.TestCase):
         r.close()
 
 
+class MapFilterTestCase(unittest.TestCase):
+    """The fetcher must not map an administrative or locator map as a place photo."""
+
+    def test_maps_are_rejected(self):
+        sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "maintenance")))
+        from fetch_web_images import is_map
+        self.assertTrue(is_map("File:NepalNawalparasiDistrictmap.png", ""))
+        self.assertTrue(is_map("File:Rara Lake map.jpg", ""))
+        self.assertTrue(is_map("File:Namkha Rural Municipality.jpg", "Maps of Namkha Rural Municipality|Humla District"))
+        self.assertFalse(is_map("File:Pokhara.jpg", "Pokhara|Lakes of Nepal"))
+        self.assertFalse(is_map("File:Lamapur temple.jpg", ""))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -5,7 +5,7 @@ Search route — name-first relevance search, saves to history for logged-in use
 from flask import Blueprint, request, jsonify
 from sqlalchemy import case, func
 from ..database import db
-from ..models import Place, Hotel, Restaurant
+from ..models import Place, Hotel, Restaurant, SearchHistory
 from ..auth import get_verified_clerk_id
 
 search_bp = Blueprint('search', __name__)
@@ -116,12 +116,10 @@ def search():
     # Frontend sends ?save=1 only on explicit search submission
     if request.args.get('save') == '1' and len(query) >= 3:
         try:
-            from sqlalchemy import text
-            db.session.execute(text(
-                "INSERT INTO search_history (clerk_id, user_name, query, query_type, response_summary, created_at, user_id) "
-                "VALUES (:cid, :uname, :q, :qt, :rs, CURRENT_TIMESTAMP, :uid)"
-            ), {'cid': clerk_id, 'uname': user_name, 'q': query,
-                'qt': category, 'rs': f"{total} results", 'uid': clerk_id or ''})
+            db.session.add(SearchHistory(
+                clerk_id=clerk_id, user_name=user_name or None, query=query[:512],
+                query_type=category, response_summary=f"{total} results",
+            ))
             db.session.commit()
         except Exception:
             db.session.rollback()
