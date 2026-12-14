@@ -19,3 +19,16 @@ export function formatCheckedMonth(checked) {
   if (!m) return '';
   return `${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
 }
+
+/**
+ * A plan cost: a [lo, hi] range, or a single number from a plan saved before
+ * ranges existed (shown rounded to NPR 500 and flagged as legacy).
+ */
+export function formatCost(value) {
+  if (Array.isArray(value)) return { text: formatNprRange(value), legacy: false };
+  const n = Number(value);
+  if (value === null || value === undefined || value === '' || !Number.isFinite(n)) {
+    return { text: 'not listed', legacy: false };
+  }
+  return { text: `NPR ${nf.format(Math.round(n / 500) * 500)}`, legacy: true };
+}

@@ -273,6 +273,8 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(any("Manthali" in (s["to"] or "") for s in subs))
         self.assertEqual(len(plan["dailyPlan"]), 18)
         self.assertEqual(plan["treks"][0]["id"], "ebc")
+        self.assertEqual(plan["route"][0]["trek"], "ebc")
+        self.assertEqual(plan["route"][0]["place_ids"], [EVEREST])
 
     def test_trek_too_short_names_trek(self):
         with self.assertRaises(ValueError) as ctx:

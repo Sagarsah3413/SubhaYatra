@@ -314,7 +314,7 @@ def _trek_layout(day, prev, blk, extra_acc, inp, last, start):
     if not merge_in:
         th = _ref_point(t["access_in"][1])
         day(spot(th["name"], t["start_alt"]), "transfer", f"Travel to {th['name']}",
-            [_go(into), into["note"] or "Check in and rest for tomorrow's walk"],
+            [_go(into), "Check in and rest for tomorrow's walk"],
             transfer=into, alt=t["start_alt"], trek=info(None, t["start_alt"], into["hours"], "access"),
             guided=True)
 
@@ -340,7 +340,7 @@ def _trek_layout(day, prev, blk, extra_acc, inp, last, start):
 
     if not merge_out:
         day(exit_pt, "transfer", f"Travel back to {exit_pt['name']}",
-            [_go(out), out["note"] or "Hot shower and a rest day's dinner"],
+            [_go(out), "Hot shower and a good dinner"],
             transfer=out, trek=info(None, t["start_alt"], out["hours"], "exit"), guided=True)
     if _flies(out) and not (last and _same(exit_pt, start)):
         day(exit_pt, "buffer", "Spare day for flight delays", [
@@ -671,7 +671,8 @@ def build_plan(req):
     for p, n in zip(route, nights):
         if p.get("trek"):
             n = sum(1 for d in days if d["trek"] and d["trek"]["id"] == p["trek"])
-            route_out.append(dict(_brief(dict(p, **p["loc"])), nights=n, access="Trek", trek=p["trek"]))
+            route_out.append(dict(_brief(dict(p, **p["loc"])), nights=n, access="Trek", trek=p["trek"],
+                                  place_ids=[x["id"] for x in p["places"]]))
         else:
             route_out.append(dict(_brief(p), nights=n, access=p["access_type"]))
     short = [re.sub(r"\s*\(.*?\)", "", p["name"]).strip() for p in route]
